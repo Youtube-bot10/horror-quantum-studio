@@ -199,27 +199,47 @@ VOICE_CAST_PROFILES = {
 }
 
 # ==============================================================================
-# 5. DUAL GEMINI ENGINE (AUTO-SUPPORTS BOTH VERTEX 'AQ.*' & AI STUDIO 'AIza*')
+# 5. MULTI-KEY AUTO-ROTATION GEMINI ENGINE (SUPPORTS 5+ KEYS, AQ.* & AIza*)
 # ==============================================================================
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip().strip('"').strip("'")
+def _load_all_gemini_keys() -> list[str]:
+    """
+    Loads 1 to N Gemini API keys from:
+    - GEMINI_API_KEY (can hold 1 key OR multiple keys separated by comma / newline)
+    - Optional extra env vars: GEMINI_API_KEY_2 .. GEMINI_API_KEY_10, GEMINI_API_KEYS
+    """
+    env_names = ["GEMINI_API_KEY", "GEMINI_API_KEYS"] + [
+        f"GEMINI_API_KEY_{i}" for i in range(2, 11)
+    ]
+    keys = []
+    seen = set()
+    for name in env_names:
+        raw = os.getenv(name, "")
+        if not raw:
+            continue
+        for token in re.split(r"[\s,;]+", raw):
+            k = token.strip().strip('"').strip("'")
+            if len(k) >= 15 and k not in seen:
+                seen.add(k)
+                keys.append(k)
+    return keys
 
-VERTEX_EXPRESS_MODELS = [
-    ("vertex", "gemini-2.5-flash"),
-    ("vertex", "gemini-2.5-pro"),
-    ("vertex", "gemini-2.5-flash-lite"),
-    ("vertex", "gemini-2.0-flash"),
+
+GEMINI_API_KEYS = _load_all_gemini_keys()
+GEMINI_API_KEY = GEMINI_API_KEYS[0] if GEMINI_API_KEYS else ""
+
+STATIC_MODEL_PRIORITY = [
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-pro",
+    "gemini-2.0-flash",
+    "gemini-3-flash-preview",
+    "gemini-flash-latest",
 ]
 
-FALLBACK_AISTUDIO_MODELS = [
-    ("v1beta", "gemini-2.5-flash"),
-    ("v1beta", "gemini-3-flash-preview"),
-    ("v1beta", "gemini-2.5-pro"),
-    ("v1beta", "gemini-2.5-flash-lite"),
-    ("v1beta", "gemini-flash-latest"),
-    ("v1", "gemini-2.5-flash"),
-]
-
-_DISCOVERED_MODELS_CACHE = None
+# Per-key runtime state for automatic failover & round-robin rotation
+_KEY_POOL_INITIALIZED = False
+_KEY_STATES: list[dict] = []
+_NEXT_KEY_POINTER = 0
 
 
 def _score_model_priority(model_id: str) -> tuple:
@@ -231,11 +251,11 @@ def _score_model_priority(model_id: str) -> tuple:
     is_lite = "lite" in m
     is_pro = "pro" in m
     is_stable = ("preview" not in m) and ("exp" not in m) and ("latest" not in m)
-    is_latest_alias = "latest" in m
+    is_latest = "latest" in m
 
     if is_flash and is_stable:
         tier = 1
-    elif is_flash and is_latest_alias:
+    elif is_flash and is_latest:
         tier = 2
     elif is_flash:
         tier = 3
@@ -250,69 +270,101 @@ def _score_model_priority(model_id: str) -> tuple:
     return (tier, -ver, len(m))
 
 
-def _discover_live_gemini_models() -> list[tuple[str, str]]:
+def _discover_routes_for_key(api_key: str, key_label: str) -> list[tuple[str, str]]:
     """
-    Automatically routes Vertex AI Express keys (AQ.*) to aiplatform.googleapis.com
-    and AI Studio keys (AIza*) to generativelanguage.googleapis.com with live model discovery.
+    Probes live models via x-goog-api-key header (works for BOTH new AQ.* auth keys
+    and AIza* developer keys) and builds a dual-endpoint fallback chain.
     """
-    global _DISCOVERED_MODELS_CACHE
-    if _DISCOVERED_MODELS_CACHE is not None:
-        return _DISCOVERED_MODELS_CACHE
-
-    if not GEMINI_API_KEY:
-        raise RuntimeError(
-            "GEMINI_API_KEY missing! GitHub Repo -> Settings -> Secrets -> Actions mein GEMINI_API_KEY add karein."
-        )
-
-    # Case 1: Vertex AI Express Mode Key (starts with 'AQ.')
-    if GEMINI_API_KEY.startswith("AQ."):
-        print("[Gemini Engine] Vertex AI Express Key (AQ.*) detected -> Routing to aiplatform.googleapis.com!")
-        _DISCOVERED_MODELS_CACHE = VERTEX_EXPRESS_MODELS
-        return _DISCOVERED_MODELS_CACHE
-
-    # Case 2: Google AI Studio Developer Key (starts with 'AIza')
-    blocked_keywords = (
+    blocked_kw = (
         "embedding", "imagen", "veo", "tts", "audio", "live",
         "image", "robotics", "computer-use", "aqa", "transcribe",
         "gemma", "learnlm", "deep-research",
     )
-
-    discovered = []
+    discovered_models = []
     seen = set()
 
-    for api_ver in ("v1beta", "v1"):
-        list_url = f"https://generativelanguage.googleapis.com/{api_ver}/models?key={GEMINI_API_KEY}&pageSize=100"
-        try:
-            r = requests.get(list_url, timeout=30)
-            if r.status_code == 200:
-                for item in r.json().get("models", []):
-                    if "generateContent" not in item.get("supportedGenerationMethods", []):
-                        continue
-                    short_name = item.get("name", "").replace("models/", "").strip()
-                    low = short_name.lower()
-                    if not low.startswith("gemini"):
-                        continue
-                    if any(bk in low for bk in blocked_keywords):
-                        continue
-                    if short_name not in seen:
-                        seen.add(short_name)
-                        discovered.append((api_ver, short_name))
-                if discovered:
-                    break
-            else:
-                print(f"[Gemini Discovery] {api_ver}/models HTTP {r.status_code}: {r.text[:220]}")
-        except Exception as e:
-            print(f"[Gemini Discovery] {api_ver} lookup error: {e}")
+    try:
+        r = requests.get(
+            "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",
+            headers={"x-goog-api-key": api_key},
+            timeout=25,
+        )
+        if r.status_code == 200:
+            for item in r.json().get("models", []):
+                if "generateContent" not in item.get("supportedGenerationMethods", []):
+                    continue
+                short = item.get("name", "").replace("models/", "").strip()
+                low = short.lower()
+                if not low.startswith("gemini") or any(bk in low for bk in blocked_kw):
+                    continue
+                if short not in seen:
+                    seen.add(short)
+                    discovered_models.append(short)
+            discovered_models.sort(key=_score_model_priority)
+            if discovered_models:
+                print(
+                    f"[Gemini Pool] {key_label}: Auto-detected {len(discovered_models)} live models "
+                    f"(Top: {discovered_models[:4]})"
+                )
+    except Exception as e:
+        print(f"[Gemini Pool] {key_label}: Model discovery note: {e}")
 
-    if discovered:
-        discovered.sort(key=lambda x: _score_model_priority(x[1]))
-        print(f"[Gemini Discovery] Auto-detected {len(discovered)} LIVE models! Priority: {[m[1] for m in discovered[:6]]}")
-        _DISCOVERED_MODELS_CACHE = discovered[:10]
+    routes = []
+    # 1. Primary: Gemini Developer API with x-goog-api-key header (supports BOTH AQ.* & AIza*)
+    primary_models = discovered_models[:6] if discovered_models else STATIC_MODEL_PRIORITY
+    for m in primary_models:
+        routes.append(("aistudio_header", m))
+
+    # 2. Secondary: Vertex AI Express endpoint (for AQ.* keys linked to Vertex AI)
+    if api_key.startswith("AQ."):
+        for m in STATIC_MODEL_PRIORITY[:4]:
+            routes.append(("vertex_header", m))
+
+    return routes
+
+
+def _init_key_pool() -> None:
+    global _KEY_POOL_INITIALIZED, _KEY_STATES
+    if _KEY_POOL_INITIALIZED:
+        return
+
+    if not GEMINI_API_KEYS:
+        raise RuntimeError(
+            "GEMINI_API_KEY missing! GitHub Repo -> Settings -> Secrets -> Actions mein apni API keys add karein."
+        )
+
+    print(f"[Gemini Pool] Loaded {len(GEMINI_API_KEYS)} API key(s) with automatic rotation & failover!")
+    _KEY_STATES = []
+    for idx, k in enumerate(GEMINI_API_KEYS, start=1):
+        prefix = k[:5] if len(k) >= 5 else "KEY"
+        label = f"Key #{idx} ({prefix}***)"
+        _KEY_STATES.append(
+            {
+                "label": label,
+                "key": k,
+                "routes": None,         # Lazy-discovered on first use
+                "working_route": None,  # Cached fastest working (mode, model)
+                "blocked_modes": set(),
+                "cooldown_until": 0.0,
+                "disabled": False,
+            }
+        )
+    _KEY_POOL_INITIALIZED = True
+
+
+def _build_request_for_route(mode: str, model_name: str, api_key: str) -> tuple[str, dict]:
+    headers = {"Content-Type": "application/json", "x-goog-api-key": api_key}
+    if mode == "vertex_header":
+        url = (
+            f"https://aiplatform.googleapis.com/v1/publishers/google/models/"
+            f"{model_name}:generateContent"
+        )
     else:
-        print("[Gemini Discovery] Falling back to static AI Studio models...")
-        _DISCOVERED_MODELS_CACHE = FALLBACK_AISTUDIO_MODELS
-
-    return _DISCOVERED_MODELS_CACHE
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model_name}:generateContent"
+        )
+    return url, headers
 
 
 def call_gemini(
@@ -323,74 +375,153 @@ def call_gemini(
     max_output_tokens: int = 8192,
 ) -> str:
     """
-    Universal REST caller supporting BOTH Vertex AI Express ('AQ.*') and AI Studio ('AIza*') keys
-    with automatic fallback and retry on 429/503.
+    Auto-rotating multi-key Gemini REST caller.
+    - Spreads calls round-robin across all provided API keys.
+    - Immediately switches to the next API key on 429 (quota/rate limit), 403, or key errors.
+    - Works seamlessly with BOTH new 'AQ.*' Google AI Studio Auth Keys and 'AIza*' keys.
     """
-    candidates_list = _discover_live_gemini_models()
-    last_error = None
+    global _NEXT_KEY_POINTER
+    _init_key_pool()
 
-    for mode, model_name in candidates_list:
-        if mode == "vertex":
-            url = (
-                f"https://aiplatform.googleapis.com/v1/publishers/google/models/"
-                f"{model_name}:generateContent?key={GEMINI_API_KEY}"
-            )
-        else:
-            url = (
-                f"https://generativelanguage.googleapis.com/{mode}/models/"
-                f"{model_name}:generateContent?key={GEMINI_API_KEY}"
-            )
+    base_payload = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": temperature,
+            "maxOutputTokens": max_output_tokens,
+        },
+        "safetySettings": [
+            {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_ONLY_HIGH"},
+            {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_ONLY_HIGH"},
+            {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
+            {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_ONLY_HIGH"},
+        ],
+    }
+    if system_instruction:
+        base_payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
 
-        payload = {
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": temperature,
-                "maxOutputTokens": max_output_tokens,
-            },
-            "safetySettings": [
-                {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_ONLY_HIGH"},
-                {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_ONLY_HIGH"},
-                {"category": "HARM_CATEGORY_SEXUALLY_EXPLICIT", "threshold": "BLOCK_MEDIUM_AND_ABOVE"},
-                {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "threshold": "BLOCK_ONLY_HIGH"},
-            ],
-        }
-        if system_instruction:
-            payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
-        if expect_json and mode in ("v1beta", "vertex"):
-            payload["generationConfig"]["responseMimeType"] = "application/json"
+    last_error = "No active API keys available."
+    n_keys = len(_KEY_STATES)
 
-        for attempt in range(3):
-            try:
-                resp = requests.post(url, json=payload, timeout=180)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    cands = data.get("candidates", [])
-                    if cands and "content" in cands[0]:
-                        parts = cands[0]["content"].get("parts", [])
-                        text = "".join(p.get("text", "") for p in parts).strip()
-                        if text:
-                            return text
-                    last_error = f"{model_name} empty response: {str(data)[:220]}"
-                    break
-                elif resp.status_code in (429, 500, 503):
-                    wait = (attempt + 1) * 15
-                    print(f"[Gemini] {model_name} busy ({resp.status_code}). Retrying in {wait}s...")
-                    time.sleep(wait)
-                    last_error = f"{model_name} HTTP {resp.status_code}: {resp.text[:220]}"
-                elif resp.status_code == 400 and "responseMimeType" in resp.text:
-                    payload["generationConfig"].pop("responseMimeType", None)
+    # Up to 3 full pool cycles (handles temporary 429 cooldowns cleanly)
+    for cycle in range(3):
+        now = time.time()
+        any_key_tried = False
+
+        for offset in range(n_keys):
+            k_idx = (_NEXT_KEY_POINTER + offset) % n_keys
+            ks = _KEY_STATES[k_idx]
+
+            if ks["disabled"]:
+                continue
+            if now < ks["cooldown_until"]:
+                continue
+
+            any_key_tried = True
+            if ks["routes"] is None:
+                ks["routes"] = _discover_routes_for_key(ks["key"], ks["label"])
+
+            # Try previously proven working route first, then remaining routes
+            ordered_routes = []
+            if ks["working_route"]:
+                ordered_routes.append(ks["working_route"])
+            for rt in ks["routes"]:
+                if rt not in ordered_routes:
+                    ordered_routes.append(rt)
+
+            key_rate_limited = False
+
+            for mode, model_name in ordered_routes:
+                if mode in ks["blocked_modes"]:
                     continue
-                else:
-                    print(f"[Gemini] {model_name} ({mode}) HTTP {resp.status_code}: {resp.text[:250]}")
-                    last_error = f"{model_name} HTTP {resp.status_code}: {resp.text[:250]}"
-                    break
-            except requests.RequestException as e:
-                wait = (attempt + 1) * 8
-                print(f"[Gemini] Network glitch on {model_name}: {e}. Retrying in {wait}s...")
-                time.sleep(wait)
-                last_error = str(e)
 
-    raise RuntimeError(f"All Gemini models failed. Last error: {last_error}")
+                url, headers = _build_request_for_route(mode, model_name, ks["key"])
+                payload = json.loads(json.dumps(base_payload))
+                if expect_json:
+                    payload["generationConfig"]["responseMimeType"] = "application/json"
+
+                try:
+                    resp = requests.post(url, headers=headers, json=payload, timeout=180)
+
+                    # Retry once without responseMimeType if a specific model rejects JSON mime mode
+                    if resp.status_code == 400 and "responseMimeType" in resp.text:
+                        payload["generationConfig"].pop("responseMimeType", None)
+                        resp = requests.post(url, headers=headers, json=payload, timeout=180)
+
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        cands = data.get("candidates", [])
+                        if cands and "content" in cands[0]:
+                            parts = cands[0]["content"].get("parts", [])
+                            text = "".join(p.get("text", "") for p in parts).strip()
+                            if text:
+                                ks["working_route"] = (mode, model_name)
+                                # Advance round-robin pointer so next call balances across all keys
+                                _NEXT_KEY_POINTER = (k_idx + 1) % n_keys
+                                return text
+                        last_error = f"{ks['label']} {model_name} empty response"
+                        continue
+
+                    elif resp.status_code == 429:
+                        print(
+                            f"[Gemini Pool] {ks['label']} hit rate/quota limit (429) on {model_name}. "
+                            f"Cooldown 65s -> Auto-switching to next API key!"
+                        )
+                        ks["cooldown_until"] = time.time() + 65.0
+                        last_error = f"{ks['label']} 429: {resp.text[:200]}"
+                        key_rate_limited = True
+                        break
+
+                    elif resp.status_code == 403:
+                        print(f"[Gemini Pool] {ks['label']} HTTP 403 on {mode} ({model_name}): {resp.text[:180]}")
+                        ks["blocked_modes"].add(mode)
+                        last_error = f"{ks['label']} 403 ({mode}): {resp.text[:200]}"
+                        continue
+
+                    elif resp.status_code == 401 or "API_KEY_INVALID" in resp.text:
+                        print(f"[Gemini Pool] {ks['label']} is INVALID (401). Disabling key & rotating!")
+                        ks["disabled"] = True
+                        last_error = f"{ks['label']} invalid key"
+                        break
+
+                    elif resp.status_code in (500, 503):
+                        print(f"[Gemini Pool] {ks['label']} server busy ({resp.status_code}). Rotating to next key...")
+                        ks["cooldown_until"] = time.time() + 20.0
+                        last_error = f"{ks['label']} HTTP {resp.status_code}"
+                        key_rate_limited = True
+                        break
+
+                    else:
+                        print(f"[Gemini Pool] {ks['label']} {model_name} ({mode}) HTTP {resp.status_code}: {resp.text[:180]}")
+                        last_error = f"{ks['label']} HTTP {resp.status_code}: {resp.text[:200]}"
+                        continue
+
+                except requests.RequestException as e:
+                    print(f"[Gemini Pool] {ks['label']} network glitch: {e}. Rotating...")
+                    last_error = str(e)
+                    break
+
+            # If all modes on this key returned 403, disable it so we don't waste retries
+            all_modes = {m for m, _ in ordered_routes}
+            if all_modes and all_modes.issubset(ks["blocked_modes"]):
+                ks["disabled"] = True
+                print(f"[Gemini Pool] {ks['label']} blocked on all endpoints -> disabled for this run.")
+
+            if key_rate_limited:
+                continue
+
+        # Check if all keys are permanently disabled
+        active_keys = [ks for ks in _KEY_STATES if not ks["disabled"]]
+        if not active_keys:
+            break
+
+        # If keys are only on temporary cooldown, sleep until the soonest one recovers
+        if not any_key_tried or cycle < 2:
+            soonest = min(ks["cooldown_until"] for ks in active_keys)
+            wait_sec = max(5.0, min(70.0, soonest - time.time() + 1.0))
+            print(f"[Gemini Pool] All active keys cooling down. Waiting {int(wait_sec)}s before retry cycle {cycle + 2}/3...")
+            time.sleep(wait_sec)
+
+    raise RuntimeError(f"All Gemini API keys failed. Last error: {last_error}")
 
 
 def parse_json_safely(raw_text: str) -> dict:
