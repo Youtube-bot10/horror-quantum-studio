@@ -27,8 +27,6 @@ PROJECT_STATE_FILE = STATE_DIR / "project_state.json"
 # ==============================================================================
 # 2. MULTI-DAY CLOUD EXECUTION & CHECKPOINT SAFETY TIMER
 # ==============================================================================
-# GitHub Actions max limit is 6 hours. We stop safely at 5 hours 10 minutes,
-# save progress, and resume automatically on the next scheduled run.
 RUN_START_TIME = time.time()
 MAX_RUNTIME_SECONDS = int(os.getenv("MAX_RUNTIME_SECONDS", str(5 * 3600 + 10 * 60)))
 
@@ -50,8 +48,7 @@ VIDEO_CONFIG = {
     "target_minutes_max": 18,  # Ideal retention sweet-spot (12-18+ minutes)
     "min_script_words": 2000,  # ~14-16 minutes at natural suspenseful Hindi pacing
     "safety_mode": "SAFE-ON",  # Advertiser-friendly monetization lock
-    "caption_style": "CAP-01", # Clean cinematic readable Hindi subtitles with active highlight
-    # VISIBILITY GUARANTEE: Prevents pitch-black unwatchable horror scenes
+    "caption_style": "OFF",    # Clean full-screen cinema look (no on-screen captions)
     "min_brightness_luma": 36, # Never let average frame brightness fall below 36/255
     "gamma_lift": 1.18,        # Subtle shadow detail recovery so faces & background stay clear
 }
@@ -143,7 +140,6 @@ SCARE_STYLES = {
 }
 
 VOICE_CAST_PROFILES = {
-    # Female Narrator (Attractive, mysterious, expressive Hindi storyteller)
     "NARRATOR_FEMALE": {
         "edge_voice": "hi-IN-SwaraNeural",
         "rate": "-6%",
@@ -151,7 +147,6 @@ VOICE_CAST_PROFILES = {
         "audio_fx": "warm_storyteller",
         "desc": "Engaging, clear, suspenseful female Hindi narrator",
     },
-    # Relatable Young Male Hero (e.g. Manoj)
     "HERO_MALE": {
         "edge_voice": "hi-IN-MadhurNeural",
         "rate": "+0%",
@@ -159,7 +154,6 @@ VOICE_CAST_PROFILES = {
         "audio_fx": "natural_human_room",
         "desc": "Young relatable Indian male protagonist",
     },
-    # Relatable Young Female Hero
     "HERO_FEMALE": {
         "edge_voice": "hi-IN-SwaraNeural",
         "rate": "+2%",
@@ -167,7 +161,6 @@ VOICE_CAST_PROFILES = {
         "audio_fx": "natural_human_room",
         "desc": "Young relatable Indian female protagonist",
     },
-    # Secondary Male (Friend/Driver/Local e.g. Shyam)
     "SIDE_MALE": {
         "edge_voice": "hi-IN-MadhurNeural",
         "rate": "-4%",
@@ -175,7 +168,6 @@ VOICE_CAST_PROFILES = {
         "audio_fx": "deep_local_voice",
         "desc": "Distinct deeper male supporting character",
     },
-    # Elder / Watchman / Tantrik / Villager
     "ELDER_MALE": {
         "edge_voice": "hi-IN-MadhurNeural",
         "rate": "-14%",
@@ -183,7 +175,6 @@ VOICE_CAST_PROFILES = {
         "audio_fx": "elder_gravel_reverb",
         "desc": "Slow, grave, warning elderly male voice",
     },
-    # Female Supporting Character
     "SIDE_FEMALE": {
         "edge_voice": "hi-IN-SwaraNeural",
         "rate": "+4%",
@@ -191,7 +182,6 @@ VOICE_CAST_PROFILES = {
         "audio_fx": "natural_human_room",
         "desc": "Higher-pitched distinct female supporting character",
     },
-    # Female Ghost / Chudail (Layered Whisper + Reverse Ghost Echo)
     "GHOST_FEMALE": {
         "edge_voice": "hi-IN-SwaraNeural",
         "rate": "-18%",
@@ -199,7 +189,6 @@ VOICE_CAST_PROFILES = {
         "audio_fx": "chudail_layered_echo",
         "desc": "Haunting layered ghostly female entity with eerie echo",
     },
-    # Male Ghost / Spirit (Deep Cavernous Layered Echo)
     "GHOST_MALE": {
         "edge_voice": "hi-IN-MadhurNeural",
         "rate": "-22%",
@@ -210,17 +199,121 @@ VOICE_CAST_PROFILES = {
 }
 
 # ==============================================================================
-# 5. GEMINI FREE API ENGINE (AUTO-FALLBACK TO PREVENT 404 & QUOTA CRASHES)
+# 5. DUAL GEMINI ENGINE (AUTO-SUPPORTS BOTH VERTEX 'AQ.*' & AI STUDIO 'AIza*')
 # ==============================================================================
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip().strip('"').strip("'")
 
-# Ordered fallback chain so a retired/busy model NEVER crashes the pipeline
-GEMINI_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
-    "gemini-2.0-flash",
-    "gemini-2.5-flash-lite",
+VERTEX_EXPRESS_MODELS = [
+    ("vertex", "gemini-2.5-flash"),
+    ("vertex", "gemini-2.5-pro"),
+    ("vertex", "gemini-2.5-flash-lite"),
+    ("vertex", "gemini-2.0-flash"),
 ]
+
+FALLBACK_AISTUDIO_MODELS = [
+    ("v1beta", "gemini-2.5-flash"),
+    ("v1beta", "gemini-3-flash-preview"),
+    ("v1beta", "gemini-2.5-pro"),
+    ("v1beta", "gemini-2.5-flash-lite"),
+    ("v1beta", "gemini-flash-latest"),
+    ("v1", "gemini-2.5-flash"),
+]
+
+_DISCOVERED_MODELS_CACHE = None
+
+
+def _score_model_priority(model_id: str) -> tuple:
+    m = model_id.lower()
+    ver_match = re.search(r"gemini-(\d+(?:\.\d+)?)", m)
+    ver = float(ver_match.group(1)) if ver_match else 1.0
+
+    is_flash = "flash" in m and "lite" not in m
+    is_lite = "lite" in m
+    is_pro = "pro" in m
+    is_stable = ("preview" not in m) and ("exp" not in m) and ("latest" not in m)
+    is_latest_alias = "latest" in m
+
+    if is_flash and is_stable:
+        tier = 1
+    elif is_flash and is_latest_alias:
+        tier = 2
+    elif is_flash:
+        tier = 3
+    elif is_pro and is_stable:
+        tier = 4
+    elif is_pro:
+        tier = 5
+    elif is_lite:
+        tier = 6
+    else:
+        tier = 7
+    return (tier, -ver, len(m))
+
+
+def _discover_live_gemini_models() -> list[tuple[str, str]]:
+    """
+    Automatically routes Vertex AI Express keys (AQ.*) to aiplatform.googleapis.com
+    and AI Studio keys (AIza*) to generativelanguage.googleapis.com with live model discovery.
+    """
+    global _DISCOVERED_MODELS_CACHE
+    if _DISCOVERED_MODELS_CACHE is not None:
+        return _DISCOVERED_MODELS_CACHE
+
+    if not GEMINI_API_KEY:
+        raise RuntimeError(
+            "GEMINI_API_KEY missing! GitHub Repo -> Settings -> Secrets -> Actions mein GEMINI_API_KEY add karein."
+        )
+
+    # Case 1: Vertex AI Express Mode Key (starts with 'AQ.')
+    if GEMINI_API_KEY.startswith("AQ."):
+        print("[Gemini Engine] Vertex AI Express Key (AQ.*) detected -> Routing to aiplatform.googleapis.com!")
+        _DISCOVERED_MODELS_CACHE = VERTEX_EXPRESS_MODELS
+        return _DISCOVERED_MODELS_CACHE
+
+    # Case 2: Google AI Studio Developer Key (starts with 'AIza')
+    blocked_keywords = (
+        "embedding", "imagen", "veo", "tts", "audio", "live",
+        "image", "robotics", "computer-use", "aqa", "transcribe",
+        "gemma", "learnlm", "deep-research",
+    )
+
+    discovered = []
+    seen = set()
+
+    for api_ver in ("v1beta", "v1"):
+        list_url = f"https://generativelanguage.googleapis.com/{api_ver}/models?key={GEMINI_API_KEY}&pageSize=100"
+        try:
+            r = requests.get(list_url, timeout=30)
+            if r.status_code == 200:
+                for item in r.json().get("models", []):
+                    if "generateContent" not in item.get("supportedGenerationMethods", []):
+                        continue
+                    short_name = item.get("name", "").replace("models/", "").strip()
+                    low = short_name.lower()
+                    if not low.startswith("gemini"):
+                        continue
+                    if any(bk in low for bk in blocked_keywords):
+                        continue
+                    if short_name not in seen:
+                        seen.add(short_name)
+                        discovered.append((api_ver, short_name))
+                if discovered:
+                    break
+            else:
+                print(f"[Gemini Discovery] {api_ver}/models HTTP {r.status_code}: {r.text[:220]}")
+        except Exception as e:
+            print(f"[Gemini Discovery] {api_ver} lookup error: {e}")
+
+    if discovered:
+        discovered.sort(key=lambda x: _score_model_priority(x[1]))
+        print(f"[Gemini Discovery] Auto-detected {len(discovered)} LIVE models! Priority: {[m[1] for m in discovered[:6]]}")
+        _DISCOVERED_MODELS_CACHE = discovered[:10]
+    else:
+        print("[Gemini Discovery] Falling back to static AI Studio models...")
+        _DISCOVERED_MODELS_CACHE = FALLBACK_AISTUDIO_MODELS
+
+    return _DISCOVERED_MODELS_CACHE
+
 
 def call_gemini(
     prompt: str,
@@ -230,24 +323,30 @@ def call_gemini(
     max_output_tokens: int = 8192,
 ) -> str:
     """
-    Bulletproof REST caller for Google Gemini Free API with automatic
-    model fallback, exponential backoff on 429/503, and JSON cleanup.
+    Universal REST caller supporting BOTH Vertex AI Express ('AQ.*') and AI Studio ('AIza*') keys
+    with automatic fallback and retry on 429/503.
     """
-    if not GEMINI_API_KEY:
-        raise RuntimeError(
-            "GEMINI_API_KEY missing! GitHub Repo -> Settings -> Secrets -> Actions mein GEMINI_API_KEY add karein."
-        )
-
+    candidates_list = _discover_live_gemini_models()
     last_error = None
-    for model_name in GEMINI_MODELS:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={GEMINI_API_KEY}"
+
+    for mode, model_name in candidates_list:
+        if mode == "vertex":
+            url = (
+                f"https://aiplatform.googleapis.com/v1/publishers/google/models/"
+                f"{model_name}:generateContent?key={GEMINI_API_KEY}"
+            )
+        else:
+            url = (
+                f"https://generativelanguage.googleapis.com/{mode}/models/"
+                f"{model_name}:generateContent?key={GEMINI_API_KEY}"
+            )
+
         payload = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": temperature,
                 "maxOutputTokens": max_output_tokens,
             },
-            # Safe horror storytelling without false-positive creative blocks
             "safetySettings": [
                 {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_ONLY_HIGH"},
                 {"category": "HARM_CATEGORY_HATE_SPEECH", "threshold": "BLOCK_ONLY_HIGH"},
@@ -257,7 +356,7 @@ def call_gemini(
         }
         if system_instruction:
             payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
-        if expect_json:
+        if expect_json and mode in ("v1beta", "vertex"):
             payload["generationConfig"]["responseMimeType"] = "application/json"
 
         for attempt in range(3):
@@ -265,25 +364,25 @@ def call_gemini(
                 resp = requests.post(url, json=payload, timeout=180)
                 if resp.status_code == 200:
                     data = resp.json()
-                    candidates = data.get("candidates", [])
-                    if candidates and "content" in candidates[0]:
-                        parts = candidates[0]["content"].get("parts", [])
+                    cands = data.get("candidates", [])
+                    if cands and "content" in cands[0]:
+                        parts = cands[0]["content"].get("parts", [])
                         text = "".join(p.get("text", "") for p in parts).strip()
                         if text:
                             return text
-                    last_error = f"{model_name} returned empty content: {data}"
+                    last_error = f"{model_name} empty response: {str(data)[:220]}"
                     break
                 elif resp.status_code in (429, 500, 503):
-                    wait = (attempt + 1) * 12
+                    wait = (attempt + 1) * 15
                     print(f"[Gemini] {model_name} busy ({resp.status_code}). Retrying in {wait}s...")
                     time.sleep(wait)
-                    last_error = f"{model_name} HTTP {resp.status_code}: {resp.text[:250]}"
-                elif resp.status_code == 404:
-                    print(f"[Gemini] {model_name} not available (404). Switching to fallback model...")
-                    last_error = f"{model_name} 404"
-                    break
+                    last_error = f"{model_name} HTTP {resp.status_code}: {resp.text[:220]}"
+                elif resp.status_code == 400 and "responseMimeType" in resp.text:
+                    payload["generationConfig"].pop("responseMimeType", None)
+                    continue
                 else:
-                    last_error = f"{model_name} HTTP {resp.status_code}: {resp.text[:300]}"
+                    print(f"[Gemini] {model_name} ({mode}) HTTP {resp.status_code}: {resp.text[:250]}")
+                    last_error = f"{model_name} HTTP {resp.status_code}: {resp.text[:250]}"
                     break
             except requests.RequestException as e:
                 wait = (attempt + 1) * 8
@@ -302,7 +401,6 @@ def parse_json_safely(raw_text: str) -> dict:
     try:
         return json.loads(cleaned)
     except json.JSONDecodeError:
-        # Attempt to locate outermost JSON object
         start = cleaned.find("{")
         end = cleaned.rfind("}")
         if start != -1 and end != -1 and end > start:
