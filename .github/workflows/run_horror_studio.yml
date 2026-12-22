@@ -1,0 +1,86 @@
+name: Quantum Horror Studio 24x7 Cloud Bot
+
+on:
+  schedule:
+    # Har 8 ghante mein automatically chalega (multi-day checkpoint resume + daily/bi-daily upload)
+    - cron: "0 */8 * * *"
+  workflow_dispatch:
+    # Aap jab chahein GitHub Actions tab se 'Run workflow' dabakar turant chala sakte hain
+
+permissions:
+  contents: write
+
+jobs:
+  produce-and-publish-horror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Restore Multi-Day Render Workspace Cache
+        uses: actions/cache/restore@v4
+        with:
+          path: workspace
+          key: horror-workspace-${{ github.run_id }}
+          restore-keys: |
+            horror-workspace-
+
+      - name: Install System FFmpeg & Devanagari Fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-dejavu-core
+
+      - name: Install Python Dependencies & Headless Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Run Quantum Horror Studio Master Orchestrator
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          YOUTUBE_PRIVACY_STATUS: ${{ secrets.YOUTUBE_PRIVACY_STATUS || 'public' }}
+          MAX_RUNTIME_SECONDS: "18600"
+        run: |
+          python main_orchestrator.py
+
+      - name: Save Workspace Cache for Next Multi-Day Checkpoint
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: workspace
+          key: horror-workspace-${{ github.run_id }}
+
+      - name: Commit Permanent Story Memory & Project State
+        if: always()
+        run: |
+          git config --local user.email "quantum-bot@users.noreply.github.com"
+          git config --local user.name "Quantum Horror Bot"
+          git add state/
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: save story memory & checkpoint state [skip ci]"
+            git push
+          fi
+
+      - name: Upload Final Video & Thumbnail Backup Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: horror-episode-output-${{ github.run_number }}
+          path: |
+            workspace/output/
+            workspace/06_audit_report.json
+          if-no-files-found: ignore
+          retention-days: 7
