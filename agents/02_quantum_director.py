@@ -1,5 +1,6 @@
 import json
 import random
+import time
 from agents.config import (
     WORK_DIR,
     VIDEO_CONFIG,
@@ -104,16 +105,14 @@ def create_quantum_direction_plan() -> dict:
     memory = load_story_memory()
     ep_num = int(memory.get("episodes_completed", 0))
 
-    # Rotate editing style every episode (True Story gets investigative flavor or fresh pick)
     if script.get("is_true_story"):
         chosen_editing = EDITING_STYLES[3]
     else:
         chosen_editing = EDITING_STYLES[ep_num % 3]
 
-    # Build compact scene summary so Director AI plans all scenes cohesively in one shot
     scene_digest = []
     for sc in script["scenes"]:
-        sample_lines = " | ".join(d["text"][:90] for d in sc["dialogues"][:3])
+        sample_lines = " | ".join(d["text"][:80] for d in sc["dialogues"][:2])
         scene_digest.append(
             {
                 "scene_id": sc["scene_id"],
@@ -154,9 +153,9 @@ AVAILABLE CODES TO CHOOSE FROM:
 CRITICAL VISUAL & PSYCHOLOGY RULES:
 1. SCREEN VISIBILITY LOCK: Screen kabhi bhi pitch-black nahi honi chahiye! Har scene mein clear moonlight/lantern/lamp rim lighting aur atmospheric contrast rakho taaki hero ka chehra, background aur dar saaf dikhe.
 2. GHOST CONSISTENCY LOCK: `visual_dna_lock.ghost` ke exact hex colors, silhouette type aur glowing eye color fix karo — pure video mein wahi ek bhoot rahega.
-3. REAL ANIMATED MOTION (NO SLIDESHOW): Har scene mein camera motion (`CAM-01..08`), weather motion (fog/rain/dust/fireflies), hero action, aur lighting flicker specify karo.
-4. DYNAMIC AUDIO PSYCHOLOGY: Har scene ka BGM mood aur SFX alag ho — har jagah ek hi horror music mat thoso! Peak dar se theek pehle `dead_silence_drop` ya `heartbeat_fast` ka use karo.
-5. LOCKED STANDARDS: `SAFETY: SAFE-ON`, `CAPTIONS: OFF`.
+3. REAL ANIMATED MOTION (NO SLIDESHOW): Har scene mein camera motion (`CAM-01..08`), weather motion, hero action, aur lighting flicker specify karo.
+4. DYNAMIC AUDIO PSYCHOLOGY: Har scene ka BGM mood aur SFX alag ho — peak dar se theek pehle `dead_silence_drop` ya `heartbeat_fast` ka use karo.
+5. LOCKED STANDARDS: `SAFETY: SAFE-ON`, `CAPTIONS: OFF`. Do NOT use unescaped double quotes inside JSON string values.
 
 ALL SCENES TO DIRECT:
 {json.dumps(scene_digest, ensure_ascii=False)}
@@ -169,11 +168,11 @@ Return ONLY valid JSON:
     "ANIMATION_STYLE": "ANIM-01 | ANIM-02 | ANIM-03 | ANIM-04",
     "PRIMARY_LIGHTING": "LIGHT-01..05",
     "SCARE_STYLE": "SCARE-01 | SCARE-02 | SCARE-03",
-    "HOOK_STRATEGY": "First 15s psychological trap description",
-    "ENDING_STRATEGY": "Final twist & lingering dread description",
+    "HOOK_STRATEGY": "Short hook strategy",
+    "ENDING_STRATEGY": "Short ending strategy",
     "SAFETY": "SAFE-ON",
     "CAPTIONS": "OFF",
-    "DIRECTOR_RATIONALE": "Why these exact visual, lighting & sound choices fit THIS specific story"
+    "DIRECTOR_RATIONALE": "Short rationale"
   }},
   "visual_dna_lock": {{
     "hero": {{
@@ -215,16 +214,28 @@ Return ONLY valid JSON:
 """
 
     print("[02_QuantumDirector] Designing master cinematography, lighting, sound & Ghost-DNA lock...")
-    raw = call_gemini(
-        prompt=prompt,
-        system_instruction="You are a master film director and sound designer. Output strictly valid JSON covering ALL scene_ids.",
-        expect_json=True,
-        temperature=0.65,
-        max_output_tokens=8192,
-    )
-    plan = parse_json_safely(raw)
+    plan = None
+    last_err = None
+    for attempt in range(3):
+        try:
+            raw = call_gemini(
+                prompt=prompt,
+                system_instruction="You are a master film director and sound designer. Output strictly valid JSON covering ALL scene_ids.",
+                expect_json=True,
+                temperature=0.55,
+                max_output_tokens=24576,
+            )
+            plan = parse_json_safely(raw)
+            if isinstance(plan, dict) and plan.get("scene_directions"):
+                break
+        except Exception as e:
+            last_err = e
+            print(f"[02_QuantumDirector] Attempt {attempt + 1}/3 failed ({e}). Retrying...")
+            time.sleep(5)
 
-    # Validate & enforce guarantees so downstream animators NEVER crash
+    if not plan:
+        raise RuntimeError(f"02_QuantumDirector failed after 3 attempts: {last_err}")
+
     mc = plan.setdefault("master_config", {})
     if mc.get("ANIMATION_STYLE") not in ANIMATION_STYLES:
         mc["ANIMATION_STYLE"] = "ANIM-01"
@@ -234,7 +245,29 @@ Return ONLY valid JSON:
     mc["CAPTIONS"] = "OFF"
     mc["EDITING_STYLE"] = chosen_editing
 
-    # Map directions by scene_id and fill any missing scene cleanly
+    plan.setdefault(
+        "visual_dna_lock",
+        {
+            "hero": {
+                "gender": "male",
+                "skin_hex": "#c89068",
+                "hair_hex": "#16161d",
+                "shirt_hex": "#4a5d4e",
+                "scarf_or_jacket_hex": "#735843",
+                "pants_hex": "#2b2f38",
+                "prop_type": "lantern",
+                "prop_glow_hex": "#ffb84d",
+            },
+            "ghost": {
+                "silhouette_type": "tall_saree_woman",
+                "garment_hex": "#cad4de",
+                "aura_hex": "#7fb8d4",
+                "eye_glow_hex": "#e8fbff",
+                "hair_style": "long_flowing",
+            },
+        },
+    )
+
     dir_map = {int(d["scene_id"]): d for d in plan.get("scene_directions", []) if "scene_id" in d}
     normalized_dirs = []
     for sc in script["scenes"]:
