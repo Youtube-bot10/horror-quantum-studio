@@ -199,7 +199,7 @@ VOICE_CAST_PROFILES = {
 }
 
 # ==============================================================================
-# 5. SMART MULTI-KEY + MULTI-MODEL GEMINI ENGINE (503 & 429 AUTO-FAILOVER)
+# 5. SMART MULTI-KEY + MULTI-MODEL GEMINI ENGINE (503, 429 & JSON AUTO-REPAIR)
 # ==============================================================================
 def _load_all_gemini_keys() -> list[str]:
     env_names = ["GEMINI_API_KEY", "GEMINI_API_KEYS"] + [
@@ -234,9 +234,7 @@ _KEY_POOL_INITIALIZED = False
 _KEY_STATES: list[dict] = []
 _NEXT_KEY_POINTER = 0
 
-# Global temporary skip map for overloaded (503/500) models so all keys skip them instantly
 _GLOBAL_BUSY_MODELS: dict[tuple[str, str], float] = {}
-# Per-key per-model cooldown map for 429 rate-limits
 _KEY_MODEL_COOLDOWN: dict[tuple[int, str, str], float] = {}
 
 
@@ -271,10 +269,6 @@ def _score_model_priority(model_id: str) -> tuple:
 
 
 def _discover_routes_for_key(api_key: str, key_label: str) -> list[tuple[str, str]]:
-    """
-    Discovers live Gemini models via x-goog-api-key header and builds a diverse
-    12-model fallback chain (newest Flash + older stable Flash + Flash-Lite + Pro).
-    """
     blocked_kw = (
         "embedding", "imagen", "veo", "tts", "audio", "live",
         "image", "robotics", "computer-use", "aqa", "transcribe",
@@ -309,8 +303,6 @@ def _discover_routes_for_key(api_key: str, key_label: str) -> list[tuple[str, st
     except Exception as e:
         print(f"[Gemini Pool] {key_label}: Model discovery note: {e}")
 
-    # Pick a diverse pool of up to 12 models so if newest 3.x models are 503,
-    # it immediately falls back to stable 2.5 / flash-lite / pro models
     selected = []
     if discovered_models:
         flashes = [m for m in discovered_models if "flash" in m and "lite" not in m]
@@ -322,7 +314,6 @@ def _discover_routes_for_key(api_key: str, key_label: str) -> list[tuple[str, st
             for m in group[:limit]:
                 if m not in selected:
                     selected.append(m)
-        # Ensure gemini-2.5-flash is also included if present anywhere in discovered list
         for reliable in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-flash-latest"):
             if reliable in discovered_models and reliable not in selected:
                 selected.append(reliable)
@@ -387,22 +378,24 @@ def call_gemini(
     system_instruction: str = "",
     expect_json: bool = False,
     temperature: float = 0.85,
-    max_output_tokens: int = 8192,
+    max_output_tokens: int = 24576,
 ) -> str:
     """
     Bulletproof multi-key + multi-model Gemini REST caller:
-    - On 503/500 (model overloaded): skips that overloaded model globally for 120s
-      and IMMEDIATELY tests the next live model on the same key!
-    - On 429 (rate limit): cools down that key/model and immediately rotates to next key!
+    - Uses high maxOutputTokens (24576+) so long Hindi JSON responses never truncate.
+    - Auto-skips overloaded (503/500) models and rotates keys on 429.
     """
     global _NEXT_KEY_POINTER
     _init_key_pool()
+
+    # Guarantee generous token budget so thinking + large Devanagari JSON never gets cut off
+    effective_tokens = max(int(max_output_tokens), 24576)
 
     base_payload = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": temperature,
-            "maxOutputTokens": max_output_tokens,
+            "maxOutputTokens": effective_tokens,
         },
         "safetySettings": [
             {"category": "HARM_CATEGORY_HARASSMENT", "threshold": "BLOCK_ONLY_HIGH"},
@@ -453,9 +446,18 @@ def call_gemini(
                 try:
                     resp = requests.post(url, headers=headers, json=payload, timeout=180)
 
-                    if resp.status_code == 400 and "responseMimeType" in resp.text:
-                        payload["generationConfig"].pop("responseMimeType", None)
-                        resp = requests.post(url, headers=headers, json=payload, timeout=180)
+                    # Handle older models with lower maxOutputTokens cap or strict mime rejection
+                    if resp.status_code == 400:
+                        txt = resp.text
+                        retried = False
+                        if "responseMimeType" in txt:
+                            payload["generationConfig"].pop("responseMimeType", None)
+                            retried = True
+                        if "maxOutputTokens" in txt or "max_output_tokens" in txt:
+                            payload["generationConfig"]["maxOutputTokens"] = 8192
+                            retried = True
+                        if retried:
+                            resp = requests.post(url, headers=headers, json=payload, timeout=180)
 
                     if resp.status_code == 200:
                         data = resp.json()
@@ -473,7 +475,6 @@ def call_gemini(
                         continue
 
                     elif resp.status_code in (500, 503):
-                        # Model-level overload: skip THIS model globally for 120s and try NEXT model right away!
                         print(
                             f"[Gemini Pool] {ks['label']} model '{model_name}' busy ({resp.status_code}). "
                             f"Skipping '{model_name}' for 120s -> trying next model..."
@@ -527,7 +528,6 @@ def call_gemini(
         if not active_keys:
             break
 
-        # Clear stale global 503 locks if every model was busy and wait before next cycle
         if cycle < 3:
             wait_sec = 20 * (cycle + 1)
             print(f"[Gemini Pool] Waiting {wait_sec}s for busy models/keys to recover (cycle {cycle + 2}/4)...")
@@ -538,19 +538,73 @@ def call_gemini(
     raise RuntimeError(f"All Gemini API keys/models failed. Last error: {last_error}")
 
 
-def parse_json_safely(raw_text: str) -> dict:
-    """Extracts and parses valid JSON even if wrapped in markdown fences."""
+def _local_repair_json_text(text: str) -> str:
+    """Repairs common LLM JSON issues: trailing commas, missing commas, raw control chars."""
+    s = text.strip()
+    # Remove illegal control chars (keep \t, \n, \r)
+    s = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", s)
+    # Remove trailing commas before } or ]
+    s = re.sub(r",(\s*[}\]])", r"\1", s)
+    # Insert missing comma between } or ] and next line's object/array/key
+    s = re.sub(r"([}\]])(\s*\n\s*)(?=[\"{\[])", r"\1,\2", s)
+    # Insert missing comma after a quoted value when next line starts a "key": pair
+    s = re.sub(r'("(?:\\.|[^"\\])*")(\s*\n\s*)(?="(?:\\.|[^"\\])*"\s*:)', r"\1,\2", s)
+    # Insert missing comma after number/bool/null when next line starts a "key": pair
+    s = re.sub(
+        r'(\b(?:true|false|null)\b|-?\d+(?:\.\d+)?)(\s*\n\s*)(?="(?:\\.|[^"\\])*"\s*:)',
+        r"\1,\2",
+        s,
+    )
+    return s
+
+
+def parse_json_safely(raw_text: str, _allow_ai_repair: bool = True) -> dict:
+    """
+    Bulletproof JSON parser with 3-tier recovery:
+    1) Direct parse
+    2) Local syntax repair (missing/trailing commas, control chars)
+    3) Automatic Gemini self-repair pass if still malformed (never crashes on a single comma!)
+    """
     cleaned = raw_text.strip()
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\s*```$", "", cleaned)
+
+    # Narrow down to outermost JSON object if wrapped in commentary
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    candidate = cleaned[start : end + 1] if (start != -1 and end != -1 and end > start) else cleaned
+
+    # Tier 1: Direct parse
     try:
-        return json.loads(cleaned)
-    except json.JSONDecodeError:
-        start = cleaned.find("{")
-        end = cleaned.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            return json.loads(cleaned[start : end + 1])
-        raise
+        return json.loads(candidate)
+    except json.JSONDecodeError as first_err:
+        # Tier 2: Local deterministic syntax repair
+        repaired = _local_repair_json_text(candidate)
+        try:
+            parsed = json.loads(repaired)
+            print("[JSON Repair] Fixed minor JSON comma/format issue automatically!")
+            return parsed
+        except json.JSONDecodeError as second_err:
+            if not _allow_ai_repair:
+                raise second_err
+
+            # Tier 3: Ask Gemini to repair ONLY the JSON syntax error
+            print(f"[JSON Repair] Syntax issue ({second_err}). Running AI self-repair pass...")
+            repair_prompt = (
+                "The following JSON has a syntax error ("
+                f"{second_err}). Fix ONLY the JSON syntax (escape any inner double quotes inside Hindi strings, "
+                "add missing commas, close any truncated object/array) while preserving ALL content and keys. "
+                "Return ONLY valid JSON and nothing else.\n\n"
+                f"{candidate}"
+            )
+            fixed_raw = call_gemini(
+                prompt=repair_prompt,
+                system_instruction="You are a strict JSON syntax fixer. Output ONLY valid parseable JSON.",
+                expect_json=True,
+                temperature=0.1,
+                max_output_tokens=24576,
+            )
+            return parse_json_safely(fixed_raw, _allow_ai_repair=False)
 
 
 # ==============================================================================
