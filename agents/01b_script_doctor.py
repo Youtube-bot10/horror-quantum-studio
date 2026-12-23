@@ -19,50 +19,63 @@ def polish_and_double_check_script() -> dict:
     polished_scenes = []
 
     print(
-        f"[01b_ScriptDoctor] Double-Checking & Upgrading {len(scenes)} scenes "
+        f"[01b_ScriptDoctor] Double-Checking Emotions, Intro/Outro & Logic for {len(scenes)} scenes "
         f"(Current words: {draft.get('total_words', 0)})..."
     )
 
-    # Process in chunks of 5 scenes so the doctor gives deep cinematic attention without truncation
     chunk_size = 5
     need_expansion = draft.get("total_words", 0) < VIDEO_CONFIG["min_script_words"]
+    total_blocks = (len(scenes) + chunk_size - 1) // chunk_size
 
     for i in range(0, len(scenes), chunk_size):
         chunk = scenes[i : i + chunk_size]
         chunk_idx = (i // chunk_size) + 1
-        print(f"[01b_ScriptDoctor] Reviewing Block {chunk_idx} (Scenes {chunk[0]['scene_id']}–{chunk[-1]['scene_id']})...")
+        print(f"[01b_ScriptDoctor] Reviewing Block {chunk_idx}/{total_blocks} (Scenes {chunk[0]['scene_id']}–{chunk[-1]['scene_id']})...")
+
+        special_block_rule = ""
+        if chunk_idx == 1:
+            special_block_rule = (
+                "MANDATORY INTRO CHECK (SCENE 1): Confirm ki Scene 1 mein Storyteller pehle viewer ko "
+                "saaf aur aasan Hindi mein bataye ki aaj kis khaufnak ghatna/kahani ko dekhne ja rahe hain, "
+                "aur 'Toh chaliye, shuru karte hain...' se kahani start kare! Koi confuse karne wali shuruat nahi."
+            )
+        elif chunk_idx == total_blocks:
+            special_block_rule = (
+                "MANDATORY OUTRO CHECK (LAST SCENE): Confirm ki aakhiri scene mein jabardast twist ke baad "
+                "Storyteller ka haunting closing sawaal aur audience engagement outro zaroor ho!"
+            )
 
         expansion_instruction = (
-            "IMPORTANT: Draft thoda chhota hai. Har scene mein 2-3 gripping psychological details aur "
-            "natural character dialogues badhao taaki final video 15+ minute ka zabardast long-form bane!"
+            "Draft thoda chhota hai — har scene mein 2-3 gripping emotional dialogues aur suspense lines badhao taaki video 15+ min ka bane."
             if need_expansion
-            else "Length acchi hai; pacing ko razor-sharp aur high-retention rakho."
+            else "Length acchi hai; pacing ko razor-sharp, emotional aur bina bore kiye rakho."
         )
 
         prompt = f"""
-Tum Writer #2 ho — "Quantum Script Doctor & Audience Retention Master".
-Tumhara kaam Writer #1 ke draft ka DOUBLE-CHECK aur UPGRADE karna hai.
+Tum Writer #2 ho — "Emotional Horror Script Doctor & Logic Inspector".
+Tumhara kaam Writer #1 ke draft ko DOUBLE-CHECK aur UPGRADE karna hai.
 
-FIXED STORY LOCKS (MUST NOT BREAK):
+FIXED LOCKS:
 - Hero DNA: {json.dumps(draft['hero_dna'], ensure_ascii=False)}
-- Ghost DNA (MUST STAY 100% IDENTICAL IN EVERY SCENE): {json.dumps(draft['ghost_dna'], ensure_ascii=False)}
-- Planned Twists: {json.dumps(draft['plot_twists'], ensure_ascii=False)}
+- Ghost DNA (100% CONSISTENT): {json.dumps(draft['ghost_dna'], ensure_ascii=False)}
+- Twists: {json.dumps(draft['plot_twists'], ensure_ascii=False)}
 
-QUALITY CHECKLIST (UPGRADE EVERY SINGLE SCENE):
-1. EASY & GRIPPING HINDI: Agar koi shabd mushkil, artificial ya AI-jaisa lage, use aasan, asli bolchaal ki Devanagari Hindi mein badlo.
-2. ZERO BOREDOM: Har scene ke end mein aisa psychological hook ya tension ho ki viewer agla scene dekhe bina na reh sake.
-3. CHARACTER AUTHENTICITY: Jab Hero, dost ya bhoot bole toh unki bhasha aur emotion bilkul asli insaan/atma jaise lagein (Storyteller se alag andaaz).
-4. GHOST CONSISTENCY: Agar kisi scene mein bhoot ka roop Ghost DNA se alag likha gaya ho, toh turant theek karo.
-5. MONETIZATION SAFE-ON: Koi bhi graphic khoon-kharaba, suicide, ya YouTube yellow-dollar trigger shabd (jaise hatya ka ghinona varnan) hata kar psychological fear mein badlo.
-6. {expansion_instruction}
+STRICT UPGRADE CHECKLIST:
+1. NO ROBOTIC FLAT LINES: Agar kisi bhi character (ya Storyteller) ki line aisi lage jaise bina dare padh raha ho, use turant REAL FEAR mein badlo — haklana ('क... कौन है?!'), tez ghabrahat, sihran, aur suspense pauses ('...') daalo!
+2. ALWAYS FEELS LIKE HORROR: Pehle scene se aakhiri scene tak lagna chahiye ki ek khaufnak kahani chal rahi hai, bhale hi bhoot abhi saamne na aaya ho.
+3. EASY TO UNDERSTAND HINDI: Mushkil kitabi shabd hatao; sidhi, dilchasp aur bolchaal ki Hindi rakho.
+4. VISUAL LOGIC CHECK (`hero_aware_of_ghost`): Agar hero dhoondh raha hai ya anjaan hai, toh `hero_aware_of_ghost: false` rakho! Sirf aamne-samne dekhne par `true` rakho.
+5. SAFE-ON: Zero gore/blood-bath/suicide.
+6. {special_block_rule}
+7. {expansion_instruction}
 
 DRAFT SCENES TO UPGRADE:
 {json.dumps(chunk, ensure_ascii=False)}
 
-Return ONLY valid JSON with the exact upgraded list:
+Return ONLY valid JSON:
 {{
-  "doctor_notes": "Short 1-line note on what you improved in this block",
-  "scenes": [ ...exact same scene structure with upgraded dialogues and visual_action_summary... ]
+  "doctor_notes": "Short 1-line summary of emotional & logic upgrades",
+  "scenes": [ ...exact same scene structure with upgraded dialogues, emotions & hero_aware_of_ghost... ]
 }}
 """
         upgraded_chunk = None
@@ -70,10 +83,10 @@ Return ONLY valid JSON with the exact upgraded list:
             try:
                 raw = call_gemini(
                     prompt=prompt,
-                    system_instruction="You are an elite Hindi thriller/horror script editor. Return ONLY valid JSON preserving every required field.",
+                    system_instruction="You are an elite Hindi horror script doctor. Return ONLY valid JSON without unescaped quotes.",
                     expect_json=True,
                     temperature=0.72,
-                    max_output_tokens=8192,
+                    max_output_tokens=24576,
                 )
                 parsed = parse_json_safely(raw)
                 cand = parsed.get("scenes", [])
@@ -85,14 +98,13 @@ Return ONLY valid JSON with the exact upgraded list:
                 print(f"[01b_ScriptDoctor] Block {chunk_idx} retry {attempt+1}: {e}")
                 time.sleep(5)
 
-        # Fallback safely to original chunk if doctor API call fails
         polished_scenes.extend(upgraded_chunk if upgraded_chunk else chunk)
         time.sleep(2)
 
-    # Recalculate stats & sanitize voice profiles
     total_words = 0
     for idx, sc in enumerate(polished_scenes, start=1):
         sc["scene_id"] = idx
+        sc["hero_aware_of_ghost"] = bool(sc.get("hero_aware_of_ghost", False))
         valid_dialogues = []
         for d in sc.get("dialogues", []):
             txt = (d.get("text") or "").strip()
@@ -103,7 +115,7 @@ Return ONLY valid JSON with the exact upgraded list:
                 vp = "NARRATOR_FEMALE"
             d["voice_profile"] = vp
             d["pause_after_ms"] = int(d.get("pause_after_ms", 420))
-            d["emotion"] = d.get("emotion", "tense")
+            d["emotion"] = d.get("emotion", "chilling_suspense")
             total_words += len(txt.split())
             valid_dialogues.append(d)
         sc["dialogues"] = valid_dialogues
@@ -111,13 +123,13 @@ Return ONLY valid JSON with the exact upgraded list:
     final_script = dict(draft)
     final_script["scenes"] = polished_scenes
     final_script["total_words"] = total_words
-    final_script["estimated_minutes"] = round(total_words / 138.0, 1)
+    final_script["estimated_minutes"] = round(total_words / 136.0, 1)
     final_script["double_checked_by_doctor"] = True
 
     out_path = WORK_DIR / "01b_final_script.json"
     out_path.write_text(json.dumps(final_script, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
-        f"[01b_ScriptDoctor] FINAL SCRIPT LOCKED -> {len(polished_scenes)} scenes, "
+        f"[01b_ScriptDoctor] FINAL EMOTIONAL SCRIPT LOCKED -> {len(polished_scenes)} scenes, "
         f"{total_words} words (~{final_script['estimated_minutes']} min)."
     )
     return final_script
