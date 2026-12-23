@@ -199,14 +199,9 @@ VOICE_CAST_PROFILES = {
 }
 
 # ==============================================================================
-# 5. MULTI-KEY AUTO-ROTATION GEMINI ENGINE (SUPPORTS 5+ KEYS, AQ.* & AIza*)
+# 5. SMART MULTI-KEY + MULTI-MODEL GEMINI ENGINE (503 & 429 AUTO-FAILOVER)
 # ==============================================================================
 def _load_all_gemini_keys() -> list[str]:
-    """
-    Loads 1 to N Gemini API keys from:
-    - GEMINI_API_KEY (can hold 1 key OR multiple keys separated by comma / newline)
-    - Optional extra env vars: GEMINI_API_KEY_2 .. GEMINI_API_KEY_10, GEMINI_API_KEYS
-    """
     env_names = ["GEMINI_API_KEY", "GEMINI_API_KEYS"] + [
         f"GEMINI_API_KEY_{i}" for i in range(2, 11)
     ]
@@ -232,14 +227,17 @@ STATIC_MODEL_PRIORITY = [
     "gemini-2.5-flash-lite",
     "gemini-2.5-pro",
     "gemini-2.0-flash",
-    "gemini-3-flash-preview",
     "gemini-flash-latest",
 ]
 
-# Per-key runtime state for automatic failover & round-robin rotation
 _KEY_POOL_INITIALIZED = False
 _KEY_STATES: list[dict] = []
 _NEXT_KEY_POINTER = 0
+
+# Global temporary skip map for overloaded (503/500) models so all keys skip them instantly
+_GLOBAL_BUSY_MODELS: dict[tuple[str, str], float] = {}
+# Per-key per-model cooldown map for 429 rate-limits
+_KEY_MODEL_COOLDOWN: dict[tuple[int, str, str], float] = {}
 
 
 def _score_model_priority(model_id: str) -> tuple:
@@ -259,26 +257,28 @@ def _score_model_priority(model_id: str) -> tuple:
         tier = 2
     elif is_flash:
         tier = 3
-    elif is_pro and is_stable:
+    elif is_lite and is_stable:
         tier = 4
-    elif is_pro:
+    elif is_pro and is_stable:
         tier = 5
-    elif is_lite:
+    elif is_pro:
         tier = 6
-    else:
+    elif is_lite:
         tier = 7
+    else:
+        tier = 8
     return (tier, -ver, len(m))
 
 
 def _discover_routes_for_key(api_key: str, key_label: str) -> list[tuple[str, str]]:
     """
-    Probes live models via x-goog-api-key header (works for BOTH new AQ.* auth keys
-    and AIza* developer keys) and builds a dual-endpoint fallback chain.
+    Discovers live Gemini models via x-goog-api-key header and builds a diverse
+    12-model fallback chain (newest Flash + older stable Flash + Flash-Lite + Pro).
     """
     blocked_kw = (
         "embedding", "imagen", "veo", "tts", "audio", "live",
         "image", "robotics", "computer-use", "aqa", "transcribe",
-        "gemma", "learnlm", "deep-research",
+        "gemma", "learnlm", "deep-research", "thinking",
     )
     discovered_models = []
     seen = set()
@@ -304,20 +304,35 @@ def _discover_routes_for_key(api_key: str, key_label: str) -> list[tuple[str, st
             if discovered_models:
                 print(
                     f"[Gemini Pool] {key_label}: Auto-detected {len(discovered_models)} live models "
-                    f"(Top: {discovered_models[:4]})"
+                    f"(Top: {discovered_models[:5]})"
                 )
     except Exception as e:
         print(f"[Gemini Pool] {key_label}: Model discovery note: {e}")
 
-    routes = []
-    # 1. Primary: Gemini Developer API with x-goog-api-key header (supports BOTH AQ.* & AIza*)
-    primary_models = discovered_models[:6] if discovered_models else STATIC_MODEL_PRIORITY
-    for m in primary_models:
-        routes.append(("aistudio_header", m))
+    # Pick a diverse pool of up to 12 models so if newest 3.x models are 503,
+    # it immediately falls back to stable 2.5 / flash-lite / pro models
+    selected = []
+    if discovered_models:
+        flashes = [m for m in discovered_models if "flash" in m and "lite" not in m]
+        lites = [m for m in discovered_models if "lite" in m]
+        pros = [m for m in discovered_models if "pro" in m]
+        others = [m for m in discovered_models if m not in flashes and m not in lites and m not in pros]
 
-    # 2. Secondary: Vertex AI Express endpoint (for AQ.* keys linked to Vertex AI)
+        for group, limit in [(flashes, 6), (lites, 3), (pros, 3), (others, 2)]:
+            for m in group[:limit]:
+                if m not in selected:
+                    selected.append(m)
+        # Ensure gemini-2.5-flash is also included if present anywhere in discovered list
+        for reliable in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", "gemini-flash-latest"):
+            if reliable in discovered_models and reliable not in selected:
+                selected.append(reliable)
+    else:
+        selected = list(STATIC_MODEL_PRIORITY)
+
+    routes = [("aistudio_header", m) for m in selected[:14]]
+
     if api_key.startswith("AQ."):
-        for m in STATIC_MODEL_PRIORITY[:4]:
+        for m in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro"):
             routes.append(("vertex_header", m))
 
     return routes
@@ -333,7 +348,7 @@ def _init_key_pool() -> None:
             "GEMINI_API_KEY missing! GitHub Repo -> Settings -> Secrets -> Actions mein apni API keys add karein."
         )
 
-    print(f"[Gemini Pool] Loaded {len(GEMINI_API_KEYS)} API key(s) with automatic rotation & failover!")
+    print(f"[Gemini Pool] Loaded {len(GEMINI_API_KEYS)} API key(s) with smart model-skip & key-rotation!")
     _KEY_STATES = []
     for idx, k in enumerate(GEMINI_API_KEYS, start=1):
         prefix = k[:5] if len(k) >= 5 else "KEY"
@@ -342,8 +357,8 @@ def _init_key_pool() -> None:
             {
                 "label": label,
                 "key": k,
-                "routes": None,         # Lazy-discovered on first use
-                "working_route": None,  # Cached fastest working (mode, model)
+                "routes": None,
+                "working_route": None,
                 "blocked_modes": set(),
                 "cooldown_until": 0.0,
                 "disabled": False,
@@ -375,10 +390,10 @@ def call_gemini(
     max_output_tokens: int = 8192,
 ) -> str:
     """
-    Auto-rotating multi-key Gemini REST caller.
-    - Spreads calls round-robin across all provided API keys.
-    - Immediately switches to the next API key on 429 (quota/rate limit), 403, or key errors.
-    - Works seamlessly with BOTH new 'AQ.*' Google AI Studio Auth Keys and 'AIza*' keys.
+    Bulletproof multi-key + multi-model Gemini REST caller:
+    - On 503/500 (model overloaded): skips that overloaded model globally for 120s
+      and IMMEDIATELY tests the next live model on the same key!
+    - On 429 (rate limit): cools down that key/model and immediately rotates to next key!
     """
     global _NEXT_KEY_POINTER
     _init_key_pool()
@@ -402,25 +417,19 @@ def call_gemini(
     last_error = "No active API keys available."
     n_keys = len(_KEY_STATES)
 
-    # Up to 3 full pool cycles (handles temporary 429 cooldowns cleanly)
-    for cycle in range(3):
+    for cycle in range(4):
         now = time.time()
-        any_key_tried = False
 
         for offset in range(n_keys):
             k_idx = (_NEXT_KEY_POINTER + offset) % n_keys
             ks = _KEY_STATES[k_idx]
 
-            if ks["disabled"]:
-                continue
-            if now < ks["cooldown_until"]:
+            if ks["disabled"] or now < ks["cooldown_until"]:
                 continue
 
-            any_key_tried = True
             if ks["routes"] is None:
                 ks["routes"] = _discover_routes_for_key(ks["key"], ks["label"])
 
-            # Try previously proven working route first, then remaining routes
             ordered_routes = []
             if ks["working_route"]:
                 ordered_routes.append(ks["working_route"])
@@ -428,10 +437,12 @@ def call_gemini(
                 if rt not in ordered_routes:
                     ordered_routes.append(rt)
 
-            key_rate_limited = False
-
             for mode, model_name in ordered_routes:
                 if mode in ks["blocked_modes"]:
+                    continue
+                if time.time() < _GLOBAL_BUSY_MODELS.get((mode, model_name), 0.0):
+                    continue
+                if time.time() < _KEY_MODEL_COOLDOWN.get((k_idx, mode, model_name), 0.0):
                     continue
 
                 url, headers = _build_request_for_route(mode, model_name, ks["key"])
@@ -442,7 +453,6 @@ def call_gemini(
                 try:
                     resp = requests.post(url, headers=headers, json=payload, timeout=180)
 
-                    # Retry once without responseMimeType if a specific model rejects JSON mime mode
                     if resp.status_code == 400 and "responseMimeType" in resp.text:
                         payload["generationConfig"].pop("responseMimeType", None)
                         resp = requests.post(url, headers=headers, json=payload, timeout=180)
@@ -454,27 +464,42 @@ def call_gemini(
                             parts = cands[0]["content"].get("parts", [])
                             text = "".join(p.get("text", "") for p in parts).strip()
                             if text:
+                                if ks["working_route"] != (mode, model_name):
+                                    print(f"[Gemini Pool] {ks['label']} locked onto LIVE working model: {model_name}")
                                 ks["working_route"] = (mode, model_name)
-                                # Advance round-robin pointer so next call balances across all keys
                                 _NEXT_KEY_POINTER = (k_idx + 1) % n_keys
                                 return text
                         last_error = f"{ks['label']} {model_name} empty response"
                         continue
 
+                    elif resp.status_code in (500, 503):
+                        # Model-level overload: skip THIS model globally for 120s and try NEXT model right away!
+                        print(
+                            f"[Gemini Pool] {ks['label']} model '{model_name}' busy ({resp.status_code}). "
+                            f"Skipping '{model_name}' for 120s -> trying next model..."
+                        )
+                        _GLOBAL_BUSY_MODELS[(mode, model_name)] = time.time() + 120.0
+                        if ks["working_route"] == (mode, model_name):
+                            ks["working_route"] = None
+                        last_error = f"{model_name} HTTP {resp.status_code}"
+                        continue
+
                     elif resp.status_code == 429:
                         print(
-                            f"[Gemini Pool] {ks['label']} hit rate/quota limit (429) on {model_name}. "
-                            f"Cooldown 65s -> Auto-switching to next API key!"
+                            f"[Gemini Pool] {ks['label']} hit quota/rate-limit (429) on '{model_name}'. "
+                            f"Rotating to next key..."
                         )
-                        ks["cooldown_until"] = time.time() + 65.0
-                        last_error = f"{ks['label']} 429: {resp.text[:200]}"
-                        key_rate_limited = True
+                        _KEY_MODEL_COOLDOWN[(k_idx, mode, model_name)] = time.time() + 65.0
+                        ks["cooldown_until"] = time.time() + 8.0
+                        if ks["working_route"] == (mode, model_name):
+                            ks["working_route"] = None
+                        last_error = f"{ks['label']} 429 on {model_name}"
                         break
 
                     elif resp.status_code == 403:
-                        print(f"[Gemini Pool] {ks['label']} HTTP 403 on {mode} ({model_name}): {resp.text[:180]}")
+                        print(f"[Gemini Pool] {ks['label']} HTTP 403 on {mode} ({model_name}): {resp.text[:160]}")
                         ks["blocked_modes"].add(mode)
-                        last_error = f"{ks['label']} 403 ({mode}): {resp.text[:200]}"
+                        last_error = f"{ks['label']} 403 ({mode})"
                         continue
 
                     elif resp.status_code == 401 or "API_KEY_INVALID" in resp.text:
@@ -483,45 +508,34 @@ def call_gemini(
                         last_error = f"{ks['label']} invalid key"
                         break
 
-                    elif resp.status_code in (500, 503):
-                        print(f"[Gemini Pool] {ks['label']} server busy ({resp.status_code}). Rotating to next key...")
-                        ks["cooldown_until"] = time.time() + 20.0
-                        last_error = f"{ks['label']} HTTP {resp.status_code}"
-                        key_rate_limited = True
-                        break
-
                     else:
-                        print(f"[Gemini Pool] {ks['label']} {model_name} ({mode}) HTTP {resp.status_code}: {resp.text[:180]}")
-                        last_error = f"{ks['label']} HTTP {resp.status_code}: {resp.text[:200]}"
+                        print(f"[Gemini Pool] {ks['label']} '{model_name}' ({mode}) HTTP {resp.status_code}: {resp.text[:160]}")
+                        last_error = f"{ks['label']} {model_name} HTTP {resp.status_code}"
                         continue
 
                 except requests.RequestException as e:
-                    print(f"[Gemini Pool] {ks['label']} network glitch: {e}. Rotating...")
+                    print(f"[Gemini Pool] {ks['label']} network glitch on '{model_name}': {e}. Trying next...")
                     last_error = str(e)
-                    break
+                    continue
 
-            # If all modes on this key returned 403, disable it so we don't waste retries
             all_modes = {m for m, _ in ordered_routes}
             if all_modes and all_modes.issubset(ks["blocked_modes"]):
                 ks["disabled"] = True
-                print(f"[Gemini Pool] {ks['label']} blocked on all endpoints -> disabled for this run.")
+                print(f"[Gemini Pool] {ks['label']} blocked on all endpoints -> disabled.")
 
-            if key_rate_limited:
-                continue
-
-        # Check if all keys are permanently disabled
         active_keys = [ks for ks in _KEY_STATES if not ks["disabled"]]
         if not active_keys:
             break
 
-        # If keys are only on temporary cooldown, sleep until the soonest one recovers
-        if not any_key_tried or cycle < 2:
-            soonest = min(ks["cooldown_until"] for ks in active_keys)
-            wait_sec = max(5.0, min(70.0, soonest - time.time() + 1.0))
-            print(f"[Gemini Pool] All active keys cooling down. Waiting {int(wait_sec)}s before retry cycle {cycle + 2}/3...")
+        # Clear stale global 503 locks if every model was busy and wait before next cycle
+        if cycle < 3:
+            wait_sec = 20 * (cycle + 1)
+            print(f"[Gemini Pool] Waiting {wait_sec}s for busy models/keys to recover (cycle {cycle + 2}/4)...")
             time.sleep(wait_sec)
+            if cycle >= 1:
+                _GLOBAL_BUSY_MODELS.clear()
 
-    raise RuntimeError(f"All Gemini API keys failed. Last error: {last_error}")
+    raise RuntimeError(f"All Gemini API keys/models failed. Last error: {last_error}")
 
 
 def parse_json_safely(raw_text: str) -> dict:
