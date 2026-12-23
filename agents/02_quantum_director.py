@@ -3,7 +3,6 @@ import random
 import time
 from agents.config import (
     WORK_DIR,
-    VIDEO_CONFIG,
     ANIMATION_STYLES,
     LIGHTING_CODES,
     CAMERA_CODES,
@@ -13,47 +12,38 @@ from agents.config import (
     parse_json_safely,
 )
 
-# Controlled editing variations so NO two consecutive videos feel edited the same way
 EDITING_STYLES = [
     {
         "code": "EDIT-CINEMA-SLOWBURN",
         "name": "Cinematic Slow-Burn Dread",
         "transition": "crossfade",
         "cut_rhythm": "smooth_atmospheric",
-        "vignette_strength": 0.38,
-        "film_grain": 0.12,
     },
     {
         "code": "EDIT-PSYCH-PULSE",
         "name": "Psychological Heartbeat Thriller",
         "transition": "dark_dip_fast",
         "cut_rhythm": "tension_escalating",
-        "vignette_strength": 0.42,
-        "film_grain": 0.16,
     },
     {
         "code": "EDIT-NOIR-GRAPHIC",
-        "name": "Noir Mystery Graphic Cuts",
-        "transition": "flash_shadow_wipe",
+        "name": "Granny-House Crisp Mystery Cuts",
+        "transition": "sharp_suspense_cut",
         "cut_rhythm": "sharp_dramatic",
-        "vignette_strength": 0.35,
-        "film_grain": 0.10,
     },
     {
         "code": "EDIT-DOCU-TRUECASE",
-        "name": "Investigative True-Case Dossier",
+        "name": "Investigative True-Case Cinema",
         "transition": "subtle_flicker_fade",
         "cut_rhythm": "documentary_suspense",
-        "vignette_strength": 0.36,
-        "film_grain": 0.18,
     },
 ]
 
 ALLOWED_ENVIRONMENTS = [
-    "misty_village_road",
-    "haunted_haveli_exterior",
-    "dark_corridor_interior",
+    "granny_wooden_hallway",
     "old_room_lantern",
+    "haunted_haveli_exterior",
+    "misty_village_road",
     "foggy_forest_banyan",
     "lonely_railway_station",
     "abandoned_courtyard_well",
@@ -72,11 +62,20 @@ ALLOWED_HERO_ACTIONS = [
 
 ALLOWED_GHOST_ACTIONS = [
     "hidden",
-    "distant_lurking_mist",
-    "peeking_from_window_or_pillar",
+    "behind_hero_lurking",
+    "peeking_from_door_or_window",
     "slow_gliding_closer",
     "sudden_flicker_manifest",
     "speaking_ominously",
+]
+
+ALLOWED_SHOT_PLANS = [
+    "intro_cinematic_establish",
+    "suspense_hero_search_cuts",
+    "behind_hero_lurk_cuts",
+    "dialogue_two_person_cuts",
+    "ghost_reveal_cross_cuts",
+    "climax_intense_faceoff",
 ]
 
 ALLOWED_SFX = [
@@ -105,10 +104,7 @@ def create_quantum_direction_plan() -> dict:
     memory = load_story_memory()
     ep_num = int(memory.get("episodes_completed", 0))
 
-    if script.get("is_true_story"):
-        chosen_editing = EDITING_STYLES[3]
-    else:
-        chosen_editing = EDITING_STYLES[ep_num % 3]
+    chosen_editing = EDITING_STYLES[3] if script.get("is_true_story") else EDITING_STYLES[ep_num % 3]
 
     scene_digest = []
     for sc in script["scenes"]:
@@ -119,8 +115,8 @@ def create_quantum_direction_plan() -> dict:
                 "act": sc.get("act", 1),
                 "scene_title": sc.get("scene_title", ""),
                 "location_detail": sc.get("location_detail", ""),
-                "visual_action_summary": sc.get("visual_action_summary", ""),
                 "ghost_present": sc.get("ghost_present", False),
+                "hero_aware_of_ghost": sc.get("hero_aware_of_ghost", False),
                 "ghost_visibility": sc.get("ghost_visibility", "none"),
                 "emotion_intensity": sc.get("emotion_intensity", 5),
                 "dialogue_preview": sample_lines,
@@ -128,36 +124,34 @@ def create_quantum_direction_plan() -> dict:
         )
 
     prompt = f"""
-Tum ek Quantum Film Director, Cinematographer, Colorist aur Sound Designer ho.
-Video render hone se PEHLE tumhe is poori horror film ka COMPLETE DIRECTION BLUEPRINT banana hai.
+Tum ek Master Horror Film Director aur Cinematographer ho.
+Har scene ke liye dynamic CAMERA CUTS, CRISP GRANNY-STYLE LIGHTING, aur LOGICAL GHOST POSITIONING plan karo.
 
 EPISODE INFO:
 - TITLE: {script['title_hindi']}
-- TARGET LENGTH: {script.get('estimated_minutes', 15)} minutes (Long-Form)
 - TRUE STORY: {script.get('is_true_story', False)}
 - LOCATION: {script['setting_location']}
-- WEATHER: {script['era_and_weather']}
 - HERO DNA: {json.dumps(script['hero_dna'], ensure_ascii=False)}
-- GHOST DNA (MUST REMAIN 100% CONSISTENT ACROSS ALL SCENES): {json.dumps(script['ghost_dna'], ensure_ascii=False)}
+- GHOST DNA (100% LOCKED): {json.dumps(script['ghost_dna'], ensure_ascii=False)}
 
-AVAILABLE CODES TO CHOOSE FROM:
-- ANIMATION STYLES: {list(ANIMATION_STYLES.keys())} -> {json.dumps({k: v['name'] for k, v in ANIMATION_STYLES.items()})}
-- LIGHTING CODES: {json.dumps({k: v['name'] + ' (' + v['best_for'] + ')' for k, v in LIGHTING_CODES.items()})}
+AVAILABLE CODES:
+- ANIMATION STYLES: {list(ANIMATION_STYLES.keys())}
+- LIGHTING CODES: {json.dumps({k: v['name'] for k, v in LIGHTING_CODES.items()})}
 - CAMERA CODES: {json.dumps(CAMERA_CODES)}
-- SCARE STYLES: {json.dumps(SCARE_STYLES)}
 - ALLOWED ENVIRONMENTS: {ALLOWED_ENVIRONMENTS}
 - ALLOWED HERO ACTIONS: {ALLOWED_HERO_ACTIONS}
 - ALLOWED GHOST ACTIONS: {ALLOWED_GHOST_ACTIONS}
-- ALLOWED SFX CUES: {ALLOWED_SFX}
+- ALLOWED SHOT PLANS: {ALLOWED_SHOT_PLANS}
+- ALLOWED SFX: {ALLOWED_SFX}
 
-CRITICAL VISUAL & PSYCHOLOGY RULES:
-1. SCREEN VISIBILITY LOCK: Screen kabhi bhi pitch-black nahi honi chahiye! Har scene mein clear moonlight/lantern/lamp rim lighting aur atmospheric contrast rakho taaki hero ka chehra, background aur dar saaf dikhe.
-2. GHOST CONSISTENCY LOCK: `visual_dna_lock.ghost` ke exact hex colors, silhouette type aur glowing eye color fix karo — pure video mein wahi ek bhoot rahega.
-3. REAL ANIMATED MOTION (NO SLIDESHOW): Har scene mein camera motion (`CAM-01..08`), weather motion, hero action, aur lighting flicker specify karo.
-4. DYNAMIC AUDIO PSYCHOLOGY: Har scene ka BGM mood aur SFX alag ho — peak dar se theek pehle `dead_silence_drop` ya `heartbeat_fast` ka use karo.
-5. LOCKED STANDARDS: `SAFETY: SAFE-ON`, `CAPTIONS: OFF`. Do NOT use unescaped double quotes inside JSON string values.
+STRICT CINEMA LOGIC RULES:
+1. NO STUPID GHOST PLACEMENT: Agar `hero_aware_of_ghost` FALSE hai (hero abhi dhoondh raha hai ya anjaan hai), toh `shot_plan` sirf `suspense_hero_search_cuts` ya `behind_hero_lurk_cuts` rakho aur `ghost_action` sirf `hidden`, `behind_hero_lurking`, ya `peeking_from_door_or_window` rakho — kabhi bhi hero ke saamne mat khada karo!
+2. FACE-TO-FACE ONLY WHEN SEEN: Sirf jab `hero_aware_of_ghost` TRUE ho, tab `ghost_reveal_cross_cuts` ya `climax_intense_faceoff` use karo taaki camera Hero ke dare chehre aur Bhoot ke beech cut kare!
+3. GRANNY-GAME CLEAR LIGHTING: Har scene mein lighting fresh aur clear rakho (andhera itna na ho ki ghar ya chehra dhundhla/kala dikhe).
+4. CONSTANT SUBTLE HORROR SUSPENSE BGM: Har scene mein suspenseful horror BGM mood chuno (halka-halka darawna music jo kabhi boring na lage).
+5. Scene 1 ke liye `shot_plan: "intro_cinematic_establish"` rakho.
 
-ALL SCENES TO DIRECT:
+ALL SCENES:
 {json.dumps(scene_digest, ensure_ascii=False)}
 
 Return ONLY valid JSON:
@@ -168,28 +162,25 @@ Return ONLY valid JSON:
     "ANIMATION_STYLE": "ANIM-01 | ANIM-02 | ANIM-03 | ANIM-04",
     "PRIMARY_LIGHTING": "LIGHT-01..05",
     "SCARE_STYLE": "SCARE-01 | SCARE-02 | SCARE-03",
-    "HOOK_STRATEGY": "Short hook strategy",
-    "ENDING_STRATEGY": "Short ending strategy",
     "SAFETY": "SAFE-ON",
-    "CAPTIONS": "OFF",
-    "DIRECTOR_RATIONALE": "Short rationale"
+    "CAPTIONS": "OFF"
   }},
   "visual_dna_lock": {{
     "hero": {{
       "gender": "male | female",
-      "skin_hex": "#c89068",
-      "hair_hex": "#16161d",
-      "shirt_hex": "#4a5d4e",
-      "scarf_or_jacket_hex": "#735843",
-      "pants_hex": "#2b2f38",
-      "prop_type": "lantern | flashlight | umbrella",
-      "prop_glow_hex": "#ffb84d"
+      "skin_hex": "#d9a37c",
+      "hair_hex": "#181a24",
+      "shirt_hex": "#3d5e73",
+      "scarf_or_jacket_hex": "#7a463b",
+      "pants_hex": "#28303d",
+      "prop_type": "lantern | flashlight",
+      "prop_glow_hex": "#ffd06b"
     }},
     "ghost": {{
       "silhouette_type": "tall_saree_woman | hunched_shadow_spirit | floating_mist_figure | hollow_eyed_watcher",
-      "garment_hex": "#cad4de",
-      "aura_hex": "#7fb8d4",
-      "eye_glow_hex": "#e8fbff",
+      "garment_hex": "#dce6f0",
+      "aura_hex": "#8fd4f0",
+      "eye_glow_hex": "#f0fcff",
       "hair_style": "long_flowing | wispy_smoke | hooded_cloak"
     }}
   }},
@@ -199,30 +190,32 @@ Return ONLY valid JSON:
       "environment": "one of ALLOWED_ENVIRONMENTS",
       "lighting_code": "LIGHT-01..05",
       "camera_code": "CAM-01..08",
+      "shot_plan": "one of ALLOWED_SHOT_PLANS",
       "hero_action": "one of ALLOWED_HERO_ACTIONS",
       "ghost_action": "one of ALLOWED_GHOST_ACTIONS",
-      "weather_fx": "mist | heavy_rain | drizzle_lightning | floating_dust | wind_leaves",
-      "lantern_flicker": 0.35,
-      "min_brightness_boost": 1.18,
-      "bgm_mood": "eerie_drone | tense_strings | deep_silence_build | chase_pulse | tragic_haunting | climax_dread",
-      "bgm_volume_db": -16,
-      "sfx_cues": ["night_crickets", "footsteps_gravel"],
+      "hero_aware_of_ghost": false,
+      "weather_fx": "mist | light_dust | heavy_rain | drizzle_lightning",
+      "lantern_flicker": 0.28,
+      "min_brightness_boost": 1.12,
+      "bgm_mood": "eerie_musicbox | tense_strings | deep_silence_build | chase_pulse | tragic_haunting | climax_dread",
+      "bgm_volume_db": -14,
+      "sfx_cues": ["wind_howl", "clock_ticking"],
       "scare_peak_at_percent": 0.0
     }}
   ]
 }}
 """
 
-    print("[02_QuantumDirector] Designing master cinematography, lighting, sound & Ghost-DNA lock...")
+    print("[02_QuantumDirector] Planning logical multi-angle camera cuts, Granny-clear lighting & Ghost DNA...")
     plan = None
     last_err = None
     for attempt in range(3):
         try:
             raw = call_gemini(
                 prompt=prompt,
-                system_instruction="You are a master film director and sound designer. Output strictly valid JSON covering ALL scene_ids.",
+                system_instruction="You are a master horror film director. Output strictly valid JSON covering ALL scenes.",
                 expect_json=True,
-                temperature=0.55,
+                temperature=0.52,
                 max_output_tokens=24576,
             )
             plan = parse_json_safely(raw)
@@ -250,19 +243,19 @@ Return ONLY valid JSON:
         {
             "hero": {
                 "gender": "male",
-                "skin_hex": "#c89068",
-                "hair_hex": "#16161d",
-                "shirt_hex": "#4a5d4e",
-                "scarf_or_jacket_hex": "#735843",
-                "pants_hex": "#2b2f38",
+                "skin_hex": "#d9a37c",
+                "hair_hex": "#181a24",
+                "shirt_hex": "#3d5e73",
+                "scarf_or_jacket_hex": "#7a463b",
+                "pants_hex": "#28303d",
                 "prop_type": "lantern",
-                "prop_glow_hex": "#ffb84d",
+                "prop_glow_hex": "#ffd06b",
             },
             "ghost": {
                 "silhouette_type": "tall_saree_woman",
-                "garment_hex": "#cad4de",
-                "aura_hex": "#7fb8d4",
-                "eye_glow_hex": "#e8fbff",
+                "garment_hex": "#dce6f0",
+                "aura_hex": "#8fd4f0",
+                "eye_glow_hex": "#f0fcff",
                 "hair_style": "long_flowing",
             },
         },
@@ -270,18 +263,40 @@ Return ONLY valid JSON:
 
     dir_map = {int(d["scene_id"]): d for d in plan.get("scene_directions", []) if "scene_id" in d}
     normalized_dirs = []
+
     for sc in script["scenes"]:
         sid = sc["scene_id"]
         d = dir_map.get(sid, {})
         env = d.get("environment") if d.get("environment") in ALLOWED_ENVIRONMENTS else random.choice(ALLOWED_ENVIRONMENTS[:4])
-        light = d.get("lighting_code") if d.get("lighting_code") in LIGHTING_CODES else mc.get("PRIMARY_LIGHTING", "LIGHT-01")
+        light = d.get("lighting_code") if d.get("lighting_code") in LIGHTING_CODES else mc.get("PRIMARY_LIGHTING", "LIGHT-03")
         if light not in LIGHTING_CODES:
-            light = "LIGHT-01"
+            light = "LIGHT-03"
         cam = d.get("camera_code") if d.get("camera_code") in CAMERA_CODES else f"CAM-0{((sid - 1) % 7) + 1}"
         h_act = d.get("hero_action") if d.get("hero_action") in ALLOWED_HERO_ACTIONS else "walking_cautiously"
-        g_act = d.get("ghost_action") if d.get("ghost_action") in ALLOWED_GHOST_ACTIONS else (
-            "distant_lurking_mist" if sc.get("ghost_present") else "hidden"
-        )
+        g_act = d.get("ghost_action") if d.get("ghost_action") in ALLOWED_GHOST_ACTIONS else "hidden"
+
+        # ENFORCE SPATIAL LOGIC: If hero hasn't seen ghost yet, NEVER put ghost face-to-face!
+        aware = bool(sc.get("hero_aware_of_ghost", d.get("hero_aware_of_ghost", False)))
+        ghost_present = bool(sc.get("ghost_present", False)) or (g_act != "hidden")
+
+        if sid == 1:
+            shot_plan = "intro_cinematic_establish"
+            g_act = "peeking_from_door_or_window" if ghost_present else "hidden"
+            aware = False
+        elif not ghost_present:
+            g_act = "hidden"
+            shot_plan = d.get("shot_plan") if d.get("shot_plan") in ("suspense_hero_search_cuts", "dialogue_two_person_cuts") else "suspense_hero_search_cuts"
+        elif not aware:
+            # Hero is unaware -> Ghost MUST lurk behind back or peek through distant door/window!
+            if g_act in ("sudden_flicker_manifest", "speaking_ominously", "slow_gliding_closer"):
+                g_act = "behind_hero_lurking"
+            shot_plan = "behind_hero_lurk_cuts"
+        else:
+            # Hero actively sees/confronts ghost -> dramatic cross-cut between Hero face & Ghost!
+            if g_act in ("hidden", "behind_hero_lurking"):
+                g_act = "speaking_ominously"
+            shot_plan = d.get("shot_plan") if d.get("shot_plan") in ("ghost_reveal_cross_cuts", "climax_intense_faceoff") else "ghost_reveal_cross_cuts"
+
         sfx_list = [s for s in d.get("sfx_cues", ["wind_howl"]) if s in ALLOWED_SFX] or ["wind_howl"]
 
         normalized_dirs.append(
@@ -290,13 +305,15 @@ Return ONLY valid JSON:
                 "environment": env,
                 "lighting_code": light,
                 "camera_code": cam,
+                "shot_plan": shot_plan,
+                "hero_aware_of_ghost": aware,
                 "hero_action": h_act,
                 "ghost_action": g_act,
-                "weather_fx": d.get("weather_fx", "mist"),
-                "lantern_flicker": float(d.get("lantern_flicker", 0.3)),
-                "min_brightness_boost": max(1.12, min(1.35, float(d.get("min_brightness_boost", 1.18)))),
-                "bgm_mood": d.get("bgm_mood", "eerie_drone"),
-                "bgm_volume_db": float(d.get("bgm_volume_db", -16)),
+                "weather_fx": d.get("weather_fx", "light_dust"),
+                "lantern_flicker": float(d.get("lantern_flicker", 0.28)),
+                "min_brightness_boost": max(1.06, min(1.22, float(d.get("min_brightness_boost", 1.12)))),
+                "bgm_mood": d.get("bgm_mood", "eerie_musicbox"),
+                "bgm_volume_db": float(d.get("bgm_volume_db", -14)),
                 "sfx_cues": sfx_list,
                 "scare_peak_at_percent": float(d.get("scare_peak_at_percent", 0.0)),
             }
@@ -307,8 +324,8 @@ Return ONLY valid JSON:
     out_path = WORK_DIR / "02_direction_plan.json"
     out_path.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
-        f"[02_QuantumDirector] Direction Locked -> Style={mc['ANIMATION_STYLE']}, "
-        f"Scare={mc['SCARE_STYLE']}, Edit={chosen_editing['code']}, Scenes={len(normalized_dirs)}"
+        f"[02_QuantumDirector] V2 Cinema Direction Locked -> Style={mc['ANIMATION_STYLE']}, "
+        f"Edit={chosen_editing['code']}, Scenes={len(normalized_dirs)}"
     )
     return plan
 
