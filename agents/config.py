@@ -38,142 +38,154 @@ def should_checkpoint_exit(buffer_seconds: int = 420) -> bool:
     return time_remaining_seconds() < buffer_seconds
 
 # ==============================================================================
-# 3. MASTER VIDEO & QUALITY STANDARDS (LONG-FORM + BRIGHTNESS FLOOR)
+# 3. MASTER VIDEO & QUALITY STANDARDS (30 FPS + CRISP GRANNY-CLEAR VISIBILITY)
 # ==============================================================================
 VIDEO_CONFIG = {
-    "width": 1280,             # Crisp HD 16:9 (fast & smooth 24fps procedural render on CPU)
+    "width": 1280,             # Crisp HD 16:9
     "height": 720,
-    "fps": 24,                 # True cinema 24 FPS frame-by-frame animation (no static slideshow)
-    "target_minutes_min": 12,  # Minimum long-form duration
-    "target_minutes_max": 18,  # Ideal retention sweet-spot (12-18+ minutes)
-    "min_script_words": 2000,  # ~14-16 minutes at natural suspenseful Hindi pacing
-    "safety_mode": "SAFE-ON",  # Advertiser-friendly monetization lock
-    "caption_style": "OFF",    # Clean full-screen cinema look (no on-screen captions)
-    "min_brightness_luma": 36, # Never let average frame brightness fall below 36/255
-    "gamma_lift": 1.18,        # Subtle shadow detail recovery so faces & background stay clear
+    "fps": 30,                 # Upgraded smooth 30 FPS (zero blur, crisp animation)
+    "target_minutes_min": 12,
+    "target_minutes_max": 18,
+    "min_script_words": 2100,
+    "safety_mode": "SAFE-ON",
+    "caption_style": "OFF",    # Clean cinema screen (no captions)
+    # GRANNY-GAME STYLE VISIBILITY: Crisp, fresh rooms & characters, eerie but NEVER pitch black
+    "min_brightness_luma": 58,
+    "gamma_lift": 1.12,
 }
 
 # ==============================================================================
-# 4. QUANTUM DIRECTOR CATALOGS (AI AUTO-PICKS BEST FIT PER STORY)
+# 4. QUANTUM DIRECTOR CATALOGS (FRESH CRISP HORROR LIGHTING + CAMERA CUTS)
 # ==============================================================================
 ANIMATION_STYLES = {
     "ANIM-01": {
-        "name": "Dark Stylized 3D Atmospheric",
-        "desc": "Volumetric moonlight, glowing warm lantern rim-light, layered depth shadows, expressive characters.",
-        "palette_bias": {"sky_top": "#0e1a2b", "sky_bot": "#1f3347", "fog": "#4d6b82", "key_light": "#ffb347"},
+        "name": "Signature Crisp 2D Horror Webtoon",
+        "desc": "Clean sharp outlines, fresh visible rooms, dramatic rim lighting, expressive channel-identity characters.",
+        "palette_bias": {"sky_top": "#1c2d42", "sky_bot": "#2f4a66", "fog": "#7fa3bf", "key_light": "#ffd27d"},
     },
     "ANIM-02": {
-        "name": "2.5D Motion Comic Noir",
-        "desc": "Crisp ink outlines, dramatic high-contrast warm torchlight vs deep teal shadows, bold graphic silhouette.",
-        "palette_bias": {"sky_top": "#0b1922", "sky_bot": "#1c3b47", "fog": "#3f6973", "key_light": "#ff9e3d"},
+        "name": "Granny-House Atmospheric 2D Thriller",
+        "desc": "Crisp aged wooden interiors, clear corridors & doors, eerie cool-warm horror lighting, zero blur.",
+        "palette_bias": {"sky_top": "#1b2833", "sky_bot": "#314957", "fog": "#7a9ca6", "key_light": "#ffbe6b"},
     },
     "ANIM-03": {
         "name": "Dark Cinematic Horror Anime",
-        "desc": "Expressive anime eyes, atmospheric rain streaks, glowing reflections, dramatic suspense framing.",
-        "palette_bias": {"sky_top": "#121526", "sky_bot": "#262b4a", "fog": "#57628a", "key_light": "#ffd27f"},
+        "desc": "Sharp expressive anime characters, rain streaks, bright moonlight highlights, clean shadow contrast.",
+        "palette_bias": {"sky_top": "#1e223d", "sky_bot": "#373e66", "fog": "#828ec2", "key_light": "#ffe099"},
     },
     "ANIM-04": {
-        "name": "Gothic Handcrafted Mystery",
-        "desc": "Uncanny deep-indigo mist, warm hearth/diya glow, twisted architecture, eerie storybook depth.",
-        "palette_bias": {"sky_top": "#151124", "sky_bot": "#2d2244", "fog": "#625380", "key_light": "#ffaa55"},
+        "name": "Gothic Mystery Illustrated Cinema",
+        "desc": "Crisp indigo mist, glowing warm lamp interiors, detailed haveli architecture, sharp character focus.",
+        "palette_bias": {"sky_top": "#241d38", "sky_bot": "#413463", "fog": "#8e7eb5", "key_light": "#ffc578"},
     },
 }
 
+# Upgraded Granny-Style Clear Lighting: Rooms, props & faces stay crisp and readable while keeping deep dread
 LIGHTING_CODES = {
     "LIGHT-01": {
-        "name": "Moonlit Mist & Warm Lantern",
+        "name": "Fresh Moonlit Courtyard & Warm Lantern",
         "best_for": "Village roads, haunted havelis, forest paths",
-        "ambient": "#22364d",
-        "rim": "#6fa3d4",
-        "practical": "#ffb44c",
-        "visibility_boost": 1.15,
+        "ambient": "#354e69",
+        "wall": "#475666",
+        "floor": "#3d352e",
+        "rim": "#9ac8f0",
+        "practical": "#ffd07a",
+        "visibility_boost": 1.10,
     },
     "LIGHT-02": {
-        "name": "Stormy Electric Teal & Flash",
+        "name": "Stormy Crisp Teal & Lightning Flash",
         "best_for": "Rainy highways, railway stations, midnight storms",
-        "ambient": "#1c333d",
-        "rim": "#7fd4e6",
-        "practical": "#ffd88a",
-        "visibility_boost": 1.18,
+        "ambient": "#2e4b57",
+        "wall": "#3f5863",
+        "floor": "#313b42",
+        "rim": "#a6e6f5",
+        "practical": "#ffe29c",
+        "visibility_boost": 1.12,
     },
     "LIGHT-03": {
-        "name": "Warm Old Lamp & Creeping Shadow",
-        "best_for": "Old dak-bungalows, ancestral homes, locked rooms",
-        "ambient": "#2c221d",
-        "rim": "#d99252",
-        "practical": "#ffc066",
-        "visibility_boost": 1.20,
+        "name": "Granny-House Warm Bulb & Aged Wood",
+        "best_for": "Old houses, locked rooms, corridors, ancestral bungalows",
+        "ambient": "#473b31",
+        "wall": "#594c40",
+        "floor": "#453429",
+        "rim": "#e8b680",
+        "practical": "#ffd787",
+        "visibility_boost": 1.10,
     },
     "LIGHT-04": {
-        "name": "Eerie Foggy Twilight Indigo",
-        "best_for": "Graveyards, abandoned hospitals, hill-station mist",
-        "ambient": "#252442",
-        "rim": "#8c89c9",
-        "practical": "#ffe0a3",
-        "visibility_boost": 1.16,
+        "name": "Clear Twilight Indigo & Misty Lamps",
+        "best_for": "Abandoned hospitals, hostels, hill-station mist",
+        "ambient": "#3a3a5e",
+        "wall": "#4d4c6e",
+        "floor": "#36354a",
+        "rim": "#b5b3eb",
+        "practical": "#ffe7b3",
+        "visibility_boost": 1.12,
     },
     "LIGHT-05": {
-        "name": "Crimson Warning & Cold Hallway",
-        "best_for": "Climax reveal, haunted corridors, cursed shrines",
-        "ambient": "#2e1a24",
-        "rim": "#d45d6a",
-        "practical": "#ffbe73",
-        "visibility_boost": 1.18,
+        "name": "Climax Crimson Glow & Cold Hallway",
+        "best_for": "Climax reveal, haunted corridors, cursed rooms",
+        "ambient": "#472c38",
+        "wall": "#573b46",
+        "floor": "#38262e",
+        "rim": "#eb8a96",
+        "practical": "#ffd18c",
+        "visibility_boost": 1.12,
     },
 }
 
 CAMERA_CODES = {
-    "CAM-01": "Slow creeping dolly-in tracking shot toward subject",
-    "CAM-02": "Handheld nervous shoulder follow-cam with subtle breathing sway",
-    "CAM-03": "Wide establishing parallax pan revealing haunted architecture",
-    "CAM-04": "Over-the-shoulder POV shot with swaying lantern/torch beam",
-    "CAM-05": "Low-angle towering shot looking up at threat or mansion",
-    "CAM-06": "Tight psychological close-up on hero's reacting face and eyes",
-    "CAM-07": "Dutch-tilt disorienting suspense angle as paranormal event starts",
-    "CAM-08": "Rapid whip-pan / sudden impact shake for scare peak",
+    "CAM-01": "Slow creeping dolly-in with shot cuts between hero reaction and room",
+    "CAM-02": "Dynamic handheld follow-cam with nervous breathing sway",
+    "CAM-03": "Establishing room/location pan cutting into character close-up",
+    "CAM-04": "Over-the-shoulder POV torchlight sweep cutting to tense face",
+    "CAM-05": "Low-angle dramatic cut looking up at looming threat",
+    "CAM-06": "Tight psychological close-up on hero's frightened eyes and sweat",
+    "CAM-07": "Suspense angle showing ghost silently lurking BEHIND unaware hero",
+    "CAM-08": "Rapid cross-cut confrontation between hero and ghost at scare peak",
 }
 
 SCARE_STYLES = {
-    "SCARE-01": "Psychological Dread — slow silence, creeping realization, subtle movement in background",
-    "SCARE-02": "Atmospheric Escalation — eerie sound cues, flickering light, gradual ghost emergence",
-    "SCARE-03": "Sudden Sting & Twist — dead silence followed by sharp visual/audio jolt and plot reveal",
+    "SCARE-01": "Psychological Dread — creeping realization, behind-the-back ghost lurk, tense silence",
+    "SCARE-02": "Atmospheric Escalation — eerie sounds, flickering house light, gradual ghost emergence",
+    "SCARE-03": "Sudden Sting & Twist — dead silence followed by sharp cross-cut reveal and twist",
 }
 
 VOICE_CAST_PROFILES = {
     "NARRATOR_FEMALE": {
         "edge_voice": "hi-IN-SwaraNeural",
-        "rate": "-6%",
-        "pitch": "-2Hz",
+        "rate": "-4%",
+        "pitch": "-1Hz",
         "audio_fx": "warm_storyteller",
-        "desc": "Engaging, clear, suspenseful female Hindi narrator",
+        "desc": "Expressive, suspenseful female Hindi narrator who feels the fear",
     },
     "HERO_MALE": {
         "edge_voice": "hi-IN-MadhurNeural",
         "rate": "+0%",
         "pitch": "+2Hz",
         "audio_fx": "natural_human_room",
-        "desc": "Young relatable Indian male protagonist",
+        "desc": "Relatable Indian male protagonist with vivid emotional reactions",
     },
     "HERO_FEMALE": {
         "edge_voice": "hi-IN-SwaraNeural",
         "rate": "+2%",
         "pitch": "+5Hz",
         "audio_fx": "natural_human_room",
-        "desc": "Young relatable Indian female protagonist",
+        "desc": "Relatable Indian female protagonist with vivid emotional reactions",
     },
     "SIDE_MALE": {
         "edge_voice": "hi-IN-MadhurNeural",
-        "rate": "-4%",
+        "rate": "-3%",
         "pitch": "-7Hz",
         "audio_fx": "deep_local_voice",
         "desc": "Distinct deeper male supporting character",
     },
     "ELDER_MALE": {
         "edge_voice": "hi-IN-MadhurNeural",
-        "rate": "-14%",
+        "rate": "-13%",
         "pitch": "-14Hz",
         "audio_fx": "elder_gravel_reverb",
-        "desc": "Slow, grave, warning elderly male voice",
+        "desc": "Grave, warning elderly male voice",
     },
     "SIDE_FEMALE": {
         "edge_voice": "hi-IN-SwaraNeural",
@@ -184,14 +196,14 @@ VOICE_CAST_PROFILES = {
     },
     "GHOST_FEMALE": {
         "edge_voice": "hi-IN-SwaraNeural",
-        "rate": "-18%",
+        "rate": "-16%",
         "pitch": "-9Hz",
         "audio_fx": "chudail_layered_echo",
-        "desc": "Haunting layered ghostly female entity with eerie echo",
+        "desc": "Haunting layered ghostly female entity with eerie reverse echo",
     },
     "GHOST_MALE": {
         "edge_voice": "hi-IN-MadhurNeural",
-        "rate": "-22%",
+        "rate": "-20%",
         "pitch": "-18Hz",
         "audio_fx": "spirit_deep_cavern",
         "desc": "Terrifying deep resonant male spirit voice",
@@ -233,7 +245,6 @@ STATIC_MODEL_PRIORITY = [
 _KEY_POOL_INITIALIZED = False
 _KEY_STATES: list[dict] = []
 _NEXT_KEY_POINTER = 0
-
 _GLOBAL_BUSY_MODELS: dict[tuple[str, str], float] = {}
 _KEY_MODEL_COOLDOWN: dict[tuple[int, str, str], float] = {}
 
@@ -380,15 +391,9 @@ def call_gemini(
     temperature: float = 0.85,
     max_output_tokens: int = 24576,
 ) -> str:
-    """
-    Bulletproof multi-key + multi-model Gemini REST caller:
-    - Uses high maxOutputTokens (24576+) so long Hindi JSON responses never truncate.
-    - Auto-skips overloaded (503/500) models and rotates keys on 429.
-    """
     global _NEXT_KEY_POINTER
     _init_key_pool()
 
-    # Guarantee generous token budget so thinking + large Devanagari JSON never gets cut off
     effective_tokens = max(int(max_output_tokens), 24576)
 
     base_payload = {
@@ -446,7 +451,6 @@ def call_gemini(
                 try:
                     resp = requests.post(url, headers=headers, json=payload, timeout=180)
 
-                    # Handle older models with lower maxOutputTokens cap or strict mime rejection
                     if resp.status_code == 400:
                         txt = resp.text
                         retried = False
@@ -539,17 +543,11 @@ def call_gemini(
 
 
 def _local_repair_json_text(text: str) -> str:
-    """Repairs common LLM JSON issues: trailing commas, missing commas, raw control chars."""
     s = text.strip()
-    # Remove illegal control chars (keep \t, \n, \r)
     s = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", s)
-    # Remove trailing commas before } or ]
     s = re.sub(r",(\s*[}\]])", r"\1", s)
-    # Insert missing comma between } or ] and next line's object/array/key
     s = re.sub(r"([}\]])(\s*\n\s*)(?=[\"{\[])", r"\1,\2", s)
-    # Insert missing comma after a quoted value when next line starts a "key": pair
     s = re.sub(r'("(?:\\.|[^"\\])*")(\s*\n\s*)(?="(?:\\.|[^"\\])*"\s*:)', r"\1,\2", s)
-    # Insert missing comma after number/bool/null when next line starts a "key": pair
     s = re.sub(
         r'(\b(?:true|false|null)\b|-?\d+(?:\.\d+)?)(\s*\n\s*)(?="(?:\\.|[^"\\])*"\s*:)',
         r"\1,\2",
@@ -559,26 +557,17 @@ def _local_repair_json_text(text: str) -> str:
 
 
 def parse_json_safely(raw_text: str, _allow_ai_repair: bool = True) -> dict:
-    """
-    Bulletproof JSON parser with 3-tier recovery:
-    1) Direct parse
-    2) Local syntax repair (missing/trailing commas, control chars)
-    3) Automatic Gemini self-repair pass if still malformed (never crashes on a single comma!)
-    """
     cleaned = raw_text.strip()
     cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\s*```$", "", cleaned)
 
-    # Narrow down to outermost JSON object if wrapped in commentary
     start = cleaned.find("{")
     end = cleaned.rfind("}")
     candidate = cleaned[start : end + 1] if (start != -1 and end != -1 and end > start) else cleaned
 
-    # Tier 1: Direct parse
     try:
         return json.loads(candidate)
-    except json.JSONDecodeError as first_err:
-        # Tier 2: Local deterministic syntax repair
+    except json.JSONDecodeError:
         repaired = _local_repair_json_text(candidate)
         try:
             parsed = json.loads(repaired)
@@ -588,13 +577,11 @@ def parse_json_safely(raw_text: str, _allow_ai_repair: bool = True) -> dict:
             if not _allow_ai_repair:
                 raise second_err
 
-            # Tier 3: Ask Gemini to repair ONLY the JSON syntax error
             print(f"[JSON Repair] Syntax issue ({second_err}). Running AI self-repair pass...")
             repair_prompt = (
-                "The following JSON has a syntax error ("
-                f"{second_err}). Fix ONLY the JSON syntax (escape any inner double quotes inside Hindi strings, "
-                "add missing commas, close any truncated object/array) while preserving ALL content and keys. "
-                "Return ONLY valid JSON and nothing else.\n\n"
+                f"The following JSON has a syntax error ({second_err}). Fix ONLY the JSON syntax "
+                "(escape inner quotes, add missing commas, close truncated brackets) while keeping ALL content. "
+                "Return ONLY valid JSON.\n\n"
                 f"{candidate}"
             )
             fixed_raw = call_gemini(
