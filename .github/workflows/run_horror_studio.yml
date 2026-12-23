@@ -2,7 +2,7 @@ name: Quantum Horror Studio 24x7 Cloud Bot
 
 on:
   schedule:
-    # Har 8 ghante mein automatically chalega (multi-day checkpoint resume + daily/bi-daily upload)
+    # Har 8 ghante mein automatically chalega (multi-day checkpoint resume + daily upload)
     - cron: "0 */8 * * *"
   workflow_dispatch:
     # Aap jab chahein GitHub Actions tab se 'Run workflow' dabakar turant chala sakte hain
@@ -71,7 +71,8 @@ jobs:
           git add state/
           if ! git diff --staged --quiet; then
             git commit -m "chore: save story memory & checkpoint state [skip ci]"
-            git push
+            git pull --rebase origin main || true
+            git push origin main
           fi
 
       - name: Upload Final Video & Thumbnail Backup Artifact
