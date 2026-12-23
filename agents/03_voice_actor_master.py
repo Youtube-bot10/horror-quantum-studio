@@ -15,22 +15,27 @@ from agents.config import (
     VOICE_CAST_PROFILES,
 )
 
-# Emotion modifiers stacked on top of each character's base voice profile
+# Upgraded V2 emotional acting modifiers (voice speed + pitch per emotion)
 EMOTION_TUNING = {
-    "calm":        {"rate_delta": -2,  "pitch_delta": 0},
-    "mysterious":  {"rate_delta": -6,  "pitch_delta": -2},
-    "tense":       {"rate_delta": +2,  "pitch_delta": +1},
-    "scared":      {"rate_delta": +7,  "pitch_delta": +4},
-    "urgent":      {"rate_delta": +10, "pitch_delta": +3},
-    "whisper":     {"rate_delta": -10, "pitch_delta": -4},
-    "eerie_ghost": {"rate_delta": -12, "pitch_delta": -5},
+    "calm_mystery":      {"rate_delta": -5,  "pitch_delta": -2},
+    "calm":              {"rate_delta": -3,  "pitch_delta": 0},
+    "chilling_suspense": {"rate_delta": -9,  "pitch_delta": -3},
+    "mysterious":        {"rate_delta": -7,  "pitch_delta": -2},
+    "nervous":           {"rate_delta": +3,  "pitch_delta": +2},
+    "tense":             {"rate_delta": +2,  "pitch_delta": +1},
+    "trembling_fear":    {"rate_delta": -2,  "pitch_delta": +5},
+    "scared":            {"rate_delta": +6,  "pitch_delta": +4},
+    "breathless_panic":  {"rate_delta": +11, "pitch_delta": +6},
+    "shocked_shout":     {"rate_delta": +9,  "pitch_delta": +7},
+    "urgent":            {"rate_delta": +10, "pitch_delta": +3},
+    "whisper":           {"rate_delta": -11, "pitch_delta": -4},
+    "eerie_ghost":       {"rate_delta": -13, "pitch_delta": -5},
 }
 
 
 def _parse_signed_int(val: str) -> int:
     try:
-        cleaned = val.replace("%", "").replace("Hz", "").strip()
-        return int(cleaned)
+        return int(val.replace("%", "").replace("Hz", "").strip())
     except Exception:
         return 0
 
@@ -38,14 +43,14 @@ def _parse_signed_int(val: str) -> int:
 def _combine_rate(base_rate: str, emotion: str) -> str:
     base = _parse_signed_int(base_rate)
     delta = EMOTION_TUNING.get(emotion, {}).get("rate_delta", 0)
-    total = max(-35, min(25, base + delta))
+    total = max(-32, min(26, base + delta))
     return f"{total:+d}%"
 
 
 def _combine_pitch(base_pitch: str, emotion: str) -> str:
     base = _parse_signed_int(base_pitch)
     delta = EMOTION_TUNING.get(emotion, {}).get("pitch_delta", 0)
-    total = max(-25, min(18, base + delta))
+    total = max(-24, min(18, base + delta))
     return f"{total:+d}Hz"
 
 
@@ -63,16 +68,28 @@ async def _synthesize_edge_tts(text: str, voice: str, rate: str, pitch: str, out
     raise RuntimeError(f"Edge-TTS failed after retries: {last_err}")
 
 
-def _apply_human_and_ghost_fx(raw_mp3: Path, processed_wav: Path, fx_preset: str, emotion: str) -> None:
+def _apply_emotional_voice_fx(raw_mp3: Path, processed_wav: Path, fx_preset: str, emotion: str) -> None:
     """
-    Upgrades raw free TTS into cinematic, human-like or haunting multi-layered voice
-    using FFmpeg studio EQ, dynamic compression, room acoustics, and reverse ghost echo.
-    Output is standardized 44.1kHz mono 16-bit PCM WAV.
+    Applies realistic emotional acting DSP on top of neural TTS:
+    - Trembling fear / breathless panic: subtle natural vocal tremor (voice shaking in fear)
+    - Whisper: intimate airy close-mic breath EQ
+    - Shocked shout: punchy presence boost
+    - Chudail / Spirit: dual-layer reverse-reverb ghost echo
     """
-    whisper_eq = ",highpass=f=300,lowpass=f=3400,volume=0.88" if emotion == "whisper" else ""
+    extra_fx = ""
+    if emotion == "whisper":
+        extra_fx = ",highpass=f=280,lowpass=f=3600,volume=0.88"
+    elif emotion in ("trembling_fear", "scared"):
+        # Genuine subtle vocal shake (5.8 Hz natural fear tremor)
+        extra_fx = ",tremolo=f=5.8:d=0.22,equalizer=f=2600:t=q:w=1.4:g=2.0"
+    elif emotion == "breathless_panic":
+        extra_fx = ",tremolo=f=7.2:d=0.26,highpass=f=120,equalizer=f=3200:t=q:w=1.3:g=2.5"
+    elif emotion == "shocked_shout":
+        extra_fx = ",equalizer=f=2400:t=q:w=1.2:g=3.2,volume=1.10"
+    elif emotion == "chilling_suspense":
+        extra_fx = ",equalizer=f=190:t=q:w=1.1:g=2.2,aecho=0.8:0.88:34:0.12"
 
     if fx_preset == "chudail_layered_echo":
-        # Dual-layer horror trick: Layer 1 eerie cavernous female voice + Layer 2 reverse-reverb whisper pre-echo
         fc = (
             "[0:a]aresample=44100,aformat=channel_layouts=mono,asplit=2[dry][revsrc];"
             "[dry]highpass=f=180,equalizer=f=2800:t=q:w=1.4:g=3.5,"
@@ -91,7 +108,6 @@ def _apply_human_and_ghost_fx(raw_mp3: Path, processed_wav: Path, fx_preset: str
             str(processed_wav),
         ]
     elif fx_preset == "spirit_deep_cavern":
-        # Dual-layer deep male spirit with sub-octave shadow layer & reverse echo
         fc = (
             "[0:a]aresample=44100,aformat=channel_layouts=mono,asplit=2[a1][a2];"
             "[a1]equalizer=f=130:t=q:w=1.1:g=5.0,aecho=0.8:0.88:95|210:0.40|0.25[main];"
@@ -112,10 +128,10 @@ def _apply_human_and_ghost_fx(raw_mp3: Path, processed_wav: Path, fx_preset: str
         if fx_preset == "warm_storyteller":
             af = (
                 "aresample=44100,aformat=channel_layouts=mono,"
-                "highpass=f=75,equalizer=f=220:t=q:w=1.2:g=2.6,"
+                "highpass=f=75,equalizer=f=210:t=q:w=1.2:g=2.8,"
                 "equalizer=f=3200:t=q:w=1.5:g=1.8,"
                 "acompressor=threshold=-18dB:ratio=2.4:attack=15:release=180,"
-                "aecho=0.8:0.88:26:0.10" + whisper_eq + ",loudnorm=I=-16:TP=-1.5:LRA=11"
+                "aecho=0.8:0.88:28:0.11" + extra_fx + ",loudnorm=I=-16:TP=-1.5:LRA=11"
             )
         elif fx_preset == "deep_local_voice":
             af = (
@@ -123,7 +139,7 @@ def _apply_human_and_ghost_fx(raw_mp3: Path, processed_wav: Path, fx_preset: str
                 "asetrate=44100*0.95,aresample=44100,atempo=1.05,"
                 "highpass=f=80,equalizer=f=165:t=q:w=1.2:g=3.2,"
                 "acompressor=threshold=-16dB:ratio=2.8:attack=12:release=150,"
-                "aecho=0.8:0.85:42:0.15" + whisper_eq + ",loudnorm=I=-16:TP=-1.5:LRA=11"
+                "aecho=0.8:0.85:40:0.14" + extra_fx + ",loudnorm=I=-16:TP=-1.5:LRA=11"
             )
         elif fx_preset == "elder_gravel_reverb":
             af = (
@@ -131,15 +147,15 @@ def _apply_human_and_ghost_fx(raw_mp3: Path, processed_wav: Path, fx_preset: str
                 "asetrate=44100*0.90,aresample=44100,atempo=1.10,"
                 "highpass=f=85,lowpass=f=4400,equalizer=f=145:t=q:w=1.2:g=3.8,"
                 "acompressor=threshold=-16dB:ratio=3.0:attack=12:release=160,"
-                "aecho=0.8:0.86:62:0.22" + whisper_eq + ",loudnorm=I=-16:TP=-1.5:LRA=11"
+                "aecho=0.8:0.86:58:0.20" + extra_fx + ",loudnorm=I=-16:TP=-1.5:LRA=11"
             )
         else:  # natural_human_room
             af = (
                 "aresample=44100,aformat=channel_layouts=mono,"
                 "highpass=f=85,equalizer=f=250:t=q:w=1.2:g=1.8,"
-                "equalizer=f=2900:t=q:w=1.4:g=1.2,"
+                "equalizer=f=2900:t=q:w=1.4:g=1.3,"
                 "acompressor=threshold=-17dB:ratio=2.6:attack=12:release=160,"
-                "aecho=0.8:0.85:38:0.14" + whisper_eq + ",loudnorm=I=-16:TP=-1.5:LRA=11"
+                "aecho=0.8:0.85:34:0.12" + extra_fx + ",loudnorm=I=-16:TP=-1.5:LRA=11"
             )
 
         cmd = [
@@ -153,11 +169,27 @@ def _apply_human_and_ghost_fx(raw_mp3: Path, processed_wav: Path, fx_preset: str
     subprocess.run(cmd, check=True)
 
 
+def _synth_nervous_breath(sr: int = 44100, seed: int = 1, panic: bool = False) -> np.ndarray:
+    """Synthesizes a subtle, natural scared human inhale/gasp before terrified lines."""
+    dur = 0.24 if panic else 0.19
+    n = int(dur * sr)
+    rng = np.random.default_rng(seed)
+    noise = rng.standard_normal(n).astype(np.float32)
+    # Bandpass around human breath formants (~900–2800 Hz)
+    k1 = np.ones(12, dtype=np.float32) / 12.0
+    k2 = np.ones(52, dtype=np.float32) / 52.0
+    breath = np.convolve(noise, k1, mode="same") - np.convolve(noise, k2, mode="same")
+    t = np.linspace(0.0, 1.0, n, dtype=np.float32)
+    env = (np.sin(np.pi * t) ** 1.6) * (0.14 if panic else 0.085)
+    # Add short 60ms tiny pause after gasp before speech begins
+    gap = np.zeros(int(0.06 * sr), dtype=np.float32)
+    return np.concatenate([(breath * env).astype(np.float32), gap])
+
+
 def _read_wav_pcm(path: Path) -> tuple[np.ndarray, int]:
     with wave.open(str(path), "rb") as wf:
         sr = wf.getframerate()
-        n_frames = wf.getnframes()
-        raw = wf.readframes(n_frames)
+        raw = wf.readframes(wf.getnframes())
         samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
         return samples, sr
 
@@ -173,7 +205,7 @@ def _write_wav_pcm(path: Path, samples: np.ndarray, sr: int = 44100) -> None:
 
 
 def _compute_fps_envelope(samples: np.ndarray, sr: int, fps: int) -> list[float]:
-    """Computes normalized 0.0-1.0 voice amplitude per video frame for realistic Lip-Sync."""
+    """Computes normalized 0.0-1.0 voice amplitude per frame at 30 FPS for crisp Lip-Sync."""
     spf = max(1, int(sr / fps))
     total_frames = max(1, int(math.ceil(len(samples) / spf)))
     env = []
@@ -183,8 +215,7 @@ def _compute_fps_envelope(samples: np.ndarray, sr: int, fps: int) -> list[float]
             env.append(0.0)
         else:
             rms = float(np.sqrt(np.mean(seg * seg)))
-            # Boost natural conversational amplitude into smooth 0..1 mouth openness
-            val = min(1.0, round(rms * 4.8, 3))
+            val = min(1.0, round(rms * 4.9, 3))
             env.append(val if val > 0.05 else 0.0)
     return env
 
@@ -197,15 +228,15 @@ async def _generate_all_scene_voices() -> dict:
     script = json.loads(script_path.read_text(encoding="utf-8"))
     timeline_path = WORK_DIR / "03_audio_timeline.json"
 
-    # Resume support: load already synthesized scenes if present
     existing_map = {}
     if timeline_path.exists():
         try:
             old_data = json.loads(timeline_path.read_text(encoding="utf-8"))
-            for item in old_data.get("scenes", []):
-                wav_file = AUDIO_DIR / item.get("voice_wav", "")
-                if wav_file.exists() and wav_file.stat().st_size > 2000:
-                    existing_map[int(item["scene_id"])] = item
+            if old_data.get("fps") == VIDEO_CONFIG["fps"]:
+                for item in old_data.get("scenes", []):
+                    wav_file = AUDIO_DIR / item.get("voice_wav", "")
+                    if wav_file.exists() and wav_file.stat().st_size > 2000:
+                        existing_map[int(item["scene_id"])] = item
         except Exception:
             pass
 
@@ -215,7 +246,7 @@ async def _generate_all_scene_voices() -> dict:
     temp_dir = AUDIO_DIR / "_tmp_lines"
     temp_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"[03_VoiceStudio] Synthesizing multi-character voices for {len(script['scenes'])} scenes...")
+    print(f"[03_VoiceStudio] Recording V2 Emotional Multi-Character Voices ({fps} FPS sync) for {len(script['scenes'])} scenes...")
 
     for sc in script["scenes"]:
         sid = int(sc["scene_id"])
@@ -227,12 +258,11 @@ async def _generate_all_scene_voices() -> dict:
             scene_timelines.append(existing_map[sid])
             continue
 
-        print(f"[03_VoiceStudio] Recording Scene {sid:02d} ({len(sc['dialogues'])} dialogue lines)...")
+        print(f"[03_VoiceStudio] Recording Scene {sid:02d} ({len(sc['dialogues'])} emotional lines)...")
 
-        # Atmospheric breathing lead-in (0.65s) before first line
-        lead_in_samples = np.zeros(int(0.65 * sr), dtype=np.float32)
+        lead_in_samples = np.zeros(int(0.55 * sr), dtype=np.float32)
         chunks = [lead_in_samples]
-        cursor_sec = 0.65
+        cursor_sec = 0.55
         dialogue_events = []
 
         for d_idx, dlg in enumerate(sc["dialogues"], start=1):
@@ -242,7 +272,7 @@ async def _generate_all_scene_voices() -> dict:
 
             vp = dlg.get("voice_profile", "NARRATOR_FEMALE")
             profile = VOICE_CAST_PROFILES.get(vp, VOICE_CAST_PROFILES["NARRATOR_FEMALE"])
-            emotion = dlg.get("emotion", "tense")
+            emotion = dlg.get("emotion", "chilling_suspense")
 
             rate = _combine_rate(profile["rate"], emotion)
             pitch = _combine_pitch(profile["pitch"], emotion)
@@ -257,11 +287,20 @@ async def _generate_all_scene_voices() -> dict:
                 pitch=pitch,
                 out_mp3=raw_mp3,
             )
-            _apply_human_and_ghost_fx(raw_mp3, proc_wav, profile["audio_fx"], emotion)
+            _apply_emotional_voice_fx(raw_mp3, proc_wav, profile["audio_fx"], emotion)
 
             line_samples, line_sr = _read_wav_pcm(proc_wav)
-            line_dur = len(line_samples) / float(line_sr)
 
+            # Add subtle terrified gasp before panicked/trembling human character lines
+            if not vp.startswith("GHOST_") and emotion in ("trembling_fear", "breathless_panic", "shocked_shout"):
+                gasp = _synth_nervous_breath(
+                    sr=line_sr,
+                    seed=sid * 100 + d_idx,
+                    panic=(emotion in ("breathless_panic", "shocked_shout")),
+                )
+                line_samples = np.concatenate([gasp, line_samples])
+
+            line_dur = len(line_samples) / float(line_sr)
             start_sec = round(cursor_sec, 3)
             end_sec = round(cursor_sec + line_dur, 3)
 
@@ -279,20 +318,19 @@ async def _generate_all_scene_voices() -> dict:
             chunks.append(line_samples)
             cursor_sec += line_dur
 
-            # Natural cinematic pause between dialogues
-            pause_ms = max(250, min(1400, int(dlg.get("pause_after_ms", 450))))
-            pause_samples = np.zeros(int((pause_ms / 1000.0) * sr), dtype=np.float32)
-            chunks.append(pause_samples)
+            # Suspenseful natural pauses (longer on chilling_suspense/whisper)
+            base_pause = int(dlg.get("pause_after_ms", 420))
+            if emotion in ("chilling_suspense", "whisper", "eerie_ghost"):
+                base_pause = max(base_pause, 540)
+            pause_ms = max(240, min(1200, base_pause))
+            chunks.append(np.zeros(int((pause_ms / 1000.0) * sr), dtype=np.float32))
             cursor_sec += pause_ms / 1000.0
 
-            # Clean temporary line files to keep disk tiny
             raw_mp3.unlink(missing_ok=True)
             proc_wav.unlink(missing_ok=True)
 
-        # Atmospheric outro tail (0.85s) so scene transitions feel cinematic
-        tail_samples = np.zeros(int(0.85 * sr), dtype=np.float32)
-        chunks.append(tail_samples)
-        cursor_sec += 0.85
+        chunks.append(np.zeros(int(0.75 * sr), dtype=np.float32))
+        cursor_sec += 0.75
 
         full_scene_audio = np.concatenate(chunks)
         _write_wav_pcm(scene_wav_path, full_scene_audio, sr=sr)
@@ -309,15 +347,13 @@ async def _generate_all_scene_voices() -> dict:
             "lip_sync_envelope": lip_envelope,
         }
         scene_timelines.append(scene_entry)
-
-        # Save incremental progress after every scene
         _save_timeline_snapshot(timeline_path, scene_timelines)
-        time.sleep(0.5)
+        time.sleep(0.4)
 
     total_duration = sum(s["duration_sec"] for s in scene_timelines)
     print(
-        f"[03_VoiceStudio] ALL VOICES COMPLETE -> {len(scene_timelines)} scenes, "
-        f"Total Duration: {round(total_duration / 60.0, 2)} minutes!"
+        f"[03_VoiceStudio] V2 VOICES COMPLETE -> {len(scene_timelines)} scenes, "
+        f"Total Duration: {round(total_duration / 60.0, 2)} min ({fps} FPS sync)"
     )
     return _save_timeline_snapshot(timeline_path, scene_timelines)
 
