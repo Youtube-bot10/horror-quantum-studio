@@ -1,6 +1,6 @@
 {
   "episode_id": "ep_20261222_194857",
-  "stage": "ANIMATION_DONE",
+  "stage": "UPLOADED",
   "created_at": "2026-12-22T19:48:57.521573+00:00",
   "completed_scenes": [
     1,
@@ -25,5 +25,12 @@
     20
   ],
   "audit_attempts": 0,
-  "updated_at": "2026-12-23T17:14:26.546476+00:00"
+  "updated_at": "2026-12-24T10:27:16.246256+00:00",
+  "last_upload_result": {
+    "uploaded": true,
+    "video_id": "ESJMhEGDIKg",
+    "url": "https://www.youtube.com/watch?v=ESJMhEGDIKg",
+    "title": "Hyderabad Nizam Vault: Tehkhane Ka Aakhri Raaz (Based on True Story)",
+    "privacy": "private"
+  }
 }
