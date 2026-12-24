@@ -14,9 +14,18 @@ from agents.config import (
 SR = 44100
 
 
+def _match_length(arr: np.ndarray, n: int) -> np.ndarray:
+    """Guarantees exact 1D array length n (prevents 1-sample floating-point broadcast errors)."""
+    if len(arr) == n:
+        return arr.astype(np.float32, copy=False)
+    if len(arr) > n:
+        return arr[:n].astype(np.float32, copy=False)
+    return np.pad(arr, (0, n - len(arr)), mode="constant").astype(np.float32)
+
+
 def _smooth_filter(sig: np.ndarray, window: int) -> np.ndarray:
     if window <= 1 or len(sig) < window:
-        return sig
+        return sig.astype(np.float32, copy=False)
     kernel = np.ones(window, dtype=np.float32) / float(window)
     return np.convolve(sig, kernel, mode="same").astype(np.float32)
 
@@ -49,25 +58,25 @@ def _write_stereo_wav(path: Path, left: np.ndarray, right: np.ndarray, sr: int =
 # ==============================================================================
 # V2 CONTINUOUS SUBTLE HORROR SUSPENSE BGM COMPOSER (100% COPYRIGHT-FREE)
 # ==============================================================================
-def synthesize_horror_bgm(duration_sec: float, mood: str, scene_id: int) -> tuple[np.ndarray, np.ndarray]:
-    n = max(1, int(duration_sec * SR))
-    t = np.linspace(0.0, duration_sec, n, endpoint=False, dtype=np.float32)
+def synthesize_horror_bgm(
+    duration_sec: float, mood: str, scene_id: int, target_samples: int | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    n = max(1, int(target_samples) if target_samples is not None else int(round(duration_sec * SR)))
+    actual_dur = n / float(SR)
+    t = np.linspace(0.0, actual_dur, n, endpoint=False, dtype=np.float32)
     rng = np.random.default_rng(scene_id * 4099 + 91)
 
     root_table = [49.00, 51.91, 55.00, 58.27, 61.74, 46.25]
     root = root_table[scene_id % len(root_table)]
 
     if mood == "eerie_musicbox":
-        # Classic chilling subtle horror music-box motif over soft dark thriller pad
-        # Minor + eerie flattened 2nd / diminished notes (creates instant horror feeling!)
         ratios = [8.0, 9.514, 12.0, 11.314, 8.0, 8.476, 12.0, 9.514]
         bell_l = np.zeros(n, dtype=np.float32)
         bell_r = np.zeros(n, dtype=np.float32)
         cursor = 0.6
         idx = 0
-        while cursor < duration_sec - 0.5:
+        while cursor < actual_dur - 0.5:
             freq = root * ratios[idx % len(ratios)]
-            # Subtle horror detune so it sounds like an old haunted house music box
             detune = 1.0 + (0.004 if idx % 3 == 0 else -0.003)
             s_i = int(cursor * SR)
             note_len = min(int(2.4 * SR), n - s_i)
@@ -119,7 +128,7 @@ def synthesize_horror_bgm(duration_sec: float, mood: str, scene_id: int) -> tupl
         melody = np.zeros(n, dtype=np.float32)
         cursor = 0.4
         idx = 0
-        while cursor < duration_sec:
+        while cursor < actual_dur:
             freq = notes[idx % len(notes)]
             s_i = int(cursor * SR)
             note_len = min(int(3.0 * SR), n - s_i)
@@ -144,11 +153,11 @@ def synthesize_horror_bgm(duration_sec: float, mood: str, scene_id: int) -> tupl
     elif mood == "climax_dread":
         swell = 0.58 + 0.42 * np.sin(2 * np.pi * 0.24 * t)
         drone = np.tanh((np.sin(2 * np.pi * root * t) + 0.65 * np.sin(2 * np.pi * root * 1.5 * t)) * 1.8) * 0.19
-        shimmer = np.sin(2 * np.pi * (root * 6.0 + 18.0 * (t / max(1.0, duration_sec))) * t) * swell * 0.11
+        shimmer = np.sin(2 * np.pi * (root * 6.0 + 18.0 * (t / max(1.0, actual_dur))) * t) * swell * 0.11
         base_l = drone + shimmer
-        base_r = drone + np.sin(2 * np.pi * (root * 6.06 + 18.0 * (t / max(1.0, duration_sec))) * t) * swell * 0.11
+        base_r = drone + np.sin(2 * np.pi * (root * 6.06 + 18.0 * (t / max(1.0, actual_dur))) * t) * swell * 0.11
 
-    else:  # eerie_drone fallback
+    else:
         lfo_l = 0.60 + 0.40 * np.sin(2 * np.pi * 0.10 * t)
         lfo_r = 0.60 + 0.40 * np.sin(2 * np.pi * 0.12 * t + 1.1)
         d1 = np.sin(2 * np.pi * root * t) * 0.19
@@ -166,14 +175,19 @@ def synthesize_horror_bgm(duration_sec: float, mood: str, scene_id: int) -> tupl
         base_l[-fade_n:] *= fout
         base_r[-fade_n:] *= fout
 
-    return base_l.astype(np.float32), base_r.astype(np.float32)
+    return _match_length(base_l, n), _match_length(base_r, n)
 
 
 def synthesize_sfx_layer(
-    duration_sec: float, sfx_cues: list[str], scare_peak_pct: float, scene_id: int
+    duration_sec: float,
+    sfx_cues: list[str],
+    scare_peak_pct: float,
+    scene_id: int,
+    target_samples: int | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    n = max(1, int(duration_sec * SR))
-    t = np.linspace(0.0, duration_sec, n, endpoint=False, dtype=np.float32)
+    n = max(1, int(target_samples) if target_samples is not None else int(round(duration_sec * SR)))
+    actual_dur = n / float(SR)
+    t = np.linspace(0.0, actual_dur, n, endpoint=False, dtype=np.float32)
     rng = np.random.default_rng(scene_id * 7919 + 313)
 
     sfx_l = np.zeros(n, dtype=np.float32)
@@ -202,7 +216,7 @@ def synthesize_sfx_layer(
 
         elif cue == "thunder_distant":
             for pos in [0.22, 0.68]:
-                s_i = int(duration_sec * pos * SR)
+                s_i = int(actual_dur * pos * SR)
                 t_len = min(int(4.0 * SR), n - s_i)
                 if t_len > 200:
                     nt = np.linspace(0.0, t_len / SR, t_len, dtype=np.float32)
@@ -216,7 +230,7 @@ def synthesize_sfx_layer(
             bpm = 66.0 if cue == "heartbeat_slow" else 116.0
             period = 60.0 / bpm
             cur = 0.5
-            while cur < duration_sec - 0.5:
+            while cur < actual_dur - 0.5:
                 for offset, amp in [(0.0, 0.34), (0.22, 0.22)]:
                     s_i = int((cur + offset) * SR)
                     b_len = min(int(0.18 * SR), n - s_i)
@@ -230,7 +244,7 @@ def synthesize_sfx_layer(
         elif cue == "footsteps_gravel":
             cur = 1.0
             side = 0
-            while cur < duration_sec - 1.0:
+            while cur < actual_dur - 1.0:
                 s_i = int(cur * SR)
                 f_len = min(int(0.14 * SR), n - s_i)
                 if f_len > 20:
@@ -247,7 +261,7 @@ def synthesize_sfx_layer(
                 side += 1
 
         elif cue == "creaking_door":
-            s_i = int(duration_sec * 0.38 * SR)
+            s_i = int(actual_dur * 0.38 * SR)
             c_len = min(int(1.6 * SR), n - s_i)
             if c_len > 100:
                 ct = np.linspace(0.0, c_len / SR, c_len, dtype=np.float32)
@@ -258,7 +272,7 @@ def synthesize_sfx_layer(
 
         elif cue == "eerie_anklets":
             cur = 2.2
-            while cur < duration_sec - 1.5:
+            while cur < actual_dur - 1.5:
                 s_i = int(cur * SR)
                 a_len = min(int(0.35 * SR), n - s_i)
                 if a_len > 50:
@@ -275,7 +289,7 @@ def synthesize_sfx_layer(
         elif cue == "clock_ticking":
             cur = 0.5
             tick = True
-            while cur < duration_sec - 0.5:
+            while cur < actual_dur - 0.5:
                 s_i = int(cur * SR)
                 k_len = min(int(0.045 * SR), n - s_i)
                 if k_len > 10:
@@ -288,7 +302,7 @@ def synthesize_sfx_layer(
                 cur += 1.0
 
         elif cue == "whisper_ghost":
-            s_i = int(duration_sec * 0.52 * SR)
+            s_i = int(actual_dur * 0.52 * SR)
             w_len = min(int(2.4 * SR), n - s_i)
             if w_len > 100:
                 wt = np.linspace(0.0, w_len / SR, w_len, dtype=np.float32)
@@ -299,7 +313,7 @@ def synthesize_sfx_layer(
 
         elif cue == "scare_sting_riser":
             peak_pos = scare_peak_pct if 0.15 <= scare_peak_pct <= 0.90 else 0.72
-            peak_i = int(duration_sec * peak_pos * SR)
+            peak_i = max(0, min(n, int(actual_dur * peak_pos * SR)))
             rise_len = min(int(2.2 * SR), peak_i)
             if rise_len > 200:
                 rt = np.linspace(0.0, 1.0, rise_len, dtype=np.float32)
@@ -318,7 +332,7 @@ def synthesize_sfx_layer(
                 sfx_l[peak_i : peak_i + hit_len] += boom
                 sfx_r[peak_i : peak_i + hit_len] += boom
 
-    return sfx_l, sfx_r
+    return _match_length(sfx_l, n), _match_length(sfx_r, n)
 
 
 def mix_scene_audio(voice_wav: Path, out_mix_wav: Path, d_meta: dict) -> None:
@@ -326,31 +340,36 @@ def mix_scene_audio(voice_wav: Path, out_mix_wav: Path, d_meta: dict) -> None:
     n = len(voice)
     actual_dur = n / float(SR)
 
-    bgm_l, bgm_r = synthesize_horror_bgm(actual_dur, d_meta.get("bgm_mood", "eerie_musicbox"), d_meta["scene_id"])
+    bgm_l, bgm_r = synthesize_horror_bgm(
+        actual_dur, d_meta.get("bgm_mood", "eerie_musicbox"), d_meta["scene_id"], target_samples=n
+    )
     sfx_l, sfx_r = synthesize_sfx_layer(
         actual_dur,
         d_meta.get("sfx_cues", ["wind_howl"]),
         float(d_meta.get("scare_peak_at_percent", 0.0)),
         d_meta["scene_id"],
+        target_samples=n,
     )
 
-    bgm_l, bgm_r = bgm_l[:n], bgm_r[:n]
-    sfx_l, sfx_r = sfx_l[:n], sfx_r[:n]
+    # Strictly enforce exact sample length n across every audio track
+    voice = _match_length(voice, n)
+    bgm_l = _match_length(bgm_l, n)
+    bgm_r = _match_length(bgm_r, n)
+    sfx_l = _match_length(sfx_l, n)
+    sfx_r = _match_length(sfx_r, n)
 
-    # Subtle continuous suspense bed: audible & eerie throughout, gently ducks on voice
     bgm_db = float(d_meta.get("bgm_volume_db", -13.5))
     bgm_gain = 10.0 ** (max(-20.0, min(-9.0, bgm_db)) / 20.0)
 
-    speech_env = _smooth_filter(np.abs(voice), int(0.32 * SR))
+    speech_env = _match_length(_smooth_filter(np.abs(voice), int(0.32 * SR)), n)
     speech_mask = np.clip(speech_env * 13.0, 0.0, 1.0)
-    # Ducks only 44% on speech so subtle eerie horror music stays present continuously!
-    duck_curve = (1.0 - 0.44 * speech_mask) * bgm_gain
+    duck_curve = _match_length((1.0 - 0.44 * speech_mask) * bgm_gain, n)
 
     if "dead_silence_drop" in d_meta.get("sfx_cues", []):
         peak = float(d_meta.get("scare_peak_at_percent", 0.72))
         if peak < 0.2 or peak > 0.92:
             peak = 0.72
-        drop_end = int(n * peak)
+        drop_end = max(0, min(n, int(n * peak)))
         drop_start = max(0, drop_end - int(1.6 * SR))
         duck_curve[drop_start:drop_end] *= 0.08
         sfx_l[drop_start:drop_end] *= 0.12
