@@ -1,7 +1,7 @@
 {
-  "episode_id": "ep_20261225_002848",
+  "episode_id": "ep_20261225_084148",
   "stage": "UPLOADED",
-  "created_at": "2026-12-25T00:28:48.704825+00:00",
+  "created_at": "2026-12-25T08:41:48.746507+00:00",
   "completed_scenes": [
     1,
     2,
@@ -25,12 +25,12 @@
     20
   ],
   "audit_attempts": 0,
-  "updated_at": "2026-12-25T01:26:54.394021+00:00",
+  "updated_at": "2026-12-25T09:35:54.374430+00:00",
   "last_upload_result": {
     "uploaded": true,
-    "video_id": "rbOsnwSfs38",
-    "url": "https://www.youtube.com/watch?v=rbOsnwSfs38",
-    "title": "Cabin No. 13: Sunsaan Railway Crossing Ka Khaufnak Sach | Hindi Horror Story",
+    "video_id": "KZE1lTh4M7c",
+    "url": "https://www.youtube.com/watch?v=KZE1lTh4M7c",
+    "title": "Shukla Sugar Mill Ka Khauf: Raat 2 Baje Baza Aakhri Siren | Hindi Horror",
     "privacy": "private"
   }
 }
