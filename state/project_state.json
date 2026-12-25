@@ -1,7 +1,7 @@
 {
-  "episode_id": "ep_20261224_163319",
+  "episode_id": "ep_20261225_002848",
   "stage": "UPLOADED",
-  "created_at": "2026-12-24T16:33:19.942503+00:00",
+  "created_at": "2026-12-25T00:28:48.704825+00:00",
   "completed_scenes": [
     1,
     2,
@@ -25,12 +25,12 @@
     20
   ],
   "audit_attempts": 0,
-  "updated_at": "2026-12-24T17:26:24.978997+00:00",
+  "updated_at": "2026-12-25T01:26:54.394021+00:00",
   "last_upload_result": {
     "uploaded": true,
-    "video_id": "XY5FouqXDZU",
-    "url": "https://www.youtube.com/watch?v=XY5FouqXDZU",
-    "title": "Dak-Bangla Room No. 4: Phone Par Aayi Khud Ki Awaaz! | Hindi Horror Story",
+    "video_id": "rbOsnwSfs38",
+    "url": "https://www.youtube.com/watch?v=rbOsnwSfs38",
+    "title": "Cabin No. 13: Sunsaan Railway Crossing Ka Khaufnak Sach | Hindi Horror Story",
     "privacy": "private"
   }
 }
