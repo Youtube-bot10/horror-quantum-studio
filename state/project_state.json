@@ -1,7 +1,7 @@
 {
-  "episode_id": "ep_20261225_084148",
+  "episode_id": "ep_20261225_163049",
   "stage": "UPLOADED",
-  "created_at": "2026-12-25T08:41:48.746507+00:00",
+  "created_at": "2026-12-25T16:30:49.394076+00:00",
   "completed_scenes": [
     1,
     2,
@@ -25,12 +25,12 @@
     20
   ],
   "audit_attempts": 0,
-  "updated_at": "2026-12-25T09:35:54.374430+00:00",
+  "updated_at": "2026-12-25T17:59:42.257448+00:00",
   "last_upload_result": {
     "uploaded": true,
-    "video_id": "KZE1lTh4M7c",
-    "url": "https://www.youtube.com/watch?v=KZE1lTh4M7c",
-    "title": "Shukla Sugar Mill Ka Khauf: Raat 2 Baje Baza Aakhri Siren | Hindi Horror",
+    "video_id": "S05h-nwe2MY",
+    "url": "https://www.youtube.com/watch?v=S05h-nwe2MY",
+    "title": "Ratnagiri Ka Band Lighthouse: Radio Par Aayi Apni Hi Maut Ki Awaaz!",
     "privacy": "private"
   }
 }
