@@ -5,7 +5,8 @@
     "Cabin No. 13 Ka Aakhri Signal: Sunsaan Railway Level Crossing Ka Khauf",
     "Band Sugar Mill Ka Aakhri Siren: Raat 2 Baje Ka Bhayankar Sach",
     "Ratnagiri Ke Band Lighthouse Ka Aakhri Signal: Samundar Se Aayi Khaufnak Aawaaz",
-    "Kolkata Ki Band Tram Ka Safar: Raat 2 Baje Ka Bhayankar Rahasya"
+    "Kolkata Ki Band Tram Ka Safar: Raat 2 Baje Ka Bhayankar Rahasya",
+    "Trunk Call Exchange Room 9: Raat 2 Baje Ka Band Telephone Switchboard"
   ],
   "used_locations": [
     "Purani Haveli ke niche sthit 250 saal purana namm lime-mortar tehkhana, jahan hawa mein purani kitabon aur jali hui mitti ke tel ki mehak hai, aur deewaron par Asaf Jahi nishan bane hain.",
@@ -13,7 +14,8 @@
     "Chambal ke sunsaan bihad ke paas sthit 90 saal purana, zang-laga Victorian-era Railway Signal Cabin No. 13. Aas-paas soohe ped, zameen par jama patthar aur door tak phaila ghana retila jungle.",
     "Gandak nadi ke paas sthit 90 saal purani, band padi 'Shukla Sugar Mill'. Purani rusted boiler pipes, ghaney gatte ke dher, oonchi chimney aur charon taraf phele ghaney ganne ke khet.",
     "Konkan coast ke ek sunsaan pathareele tat par sthit 80 saal purana zang-laga 'Chautha Baan Lighthouse'. Jagah par namkeen hawa ki bo, samundar ke pattharon se takrate jhaag, aur purani brass radio equipment hain.",
-    "Kolkata ke ek sunsaan aur band pade historic tram depot ka andaruni hissa, jahan purani teak-wood ki bogiyan, zang-lage overhead wires aur dhundli peeli street lights ki roshni hai."
+    "Kolkata ke ek sunsaan aur band pade historic tram depot ka andaruni hissa, jahan purani teak-wood ki bogiyan, zang-lage overhead wires aur dhundli peeli street lights ki roshni hai.",
+    "Madhya Pradesh ke Satpura jungle border par sthit 60 saal purana zang-laga Trunk-Call Exchange Room. Jahan purane copper patch-cords, heavy brass rotary switchboard panels, tapakti hui chhat aur ghaney jungle ki dhalan par mushladehar monsoon rainfall hai."
   ],
   "used_ghost_concepts": [
     "The Darogah of 1750 (Behram Khan)",
@@ -21,7 +23,8 @@
     "The Phantom Track-Walker (Laal Lalten Wala Aatma)",
     "Bhaap ki Saaya (The Steam Mistress)",
     "Bhatakti hui Radio Operator (Station 44)",
-    "Tram No. 14 ki Conductor Rooh"
+    "Tram No. 14 ki Conductor Rooh",
+    "Operator 09 (The Ghostly Switchboard Girl)"
   ],
   "used_twists": [
     "Qadir Chacha koi aam watchman nahi balki Behram Khan ke aakhri khoon hain jo har 50 saal par survey team ko andar aane dete hain taaki koi bahar ka insaan dastavez lekar rooh ka pehra tod sake; Sameer ka apna pardada wahi shaks tha jisne 1948 mein ye aakhri tala lagaya tha.",
@@ -29,11 +32,12 @@
     "Manish ko ehsas hota hai ki railway office ne use kisi duty par bheja hi nahi tha. Uski khud ki train 3 din pehle accident ho chuki thi aur wo cabin koi asli jagah nahi balki Purgatory (Aatmon ki rukaavat) hai jahan use apni maut ko sweekar karna hai.",
     "Mangal Kaka koi insaan nahi balki mill malik ka wahi beta tha jisne 1974 mein chain se darwaza baandha tha; wo har saal naye auditor ko bhejakar apni galti ko chhipane ki koshish karta tha, jabki bhoot Vikas ko maarne nahi balki boiler ke niche dabe asli saboot tak pahunchane ke liye margdarshan kar raha tha.",
     "Rooh Kabir ko maarne nahi aayi thi; wo darasal radio signal ke zariye Kabir se 1974 se band pade emergency light bulb ko chalu karwana chahti thi taaki tufan mein bhatak rahi naye machhware ki naav ko चट्टानों se takrane se bachaya jaa sake.",
-    "Rooh Anirban ko marne nahi aayi thi; wo chahti thi ki Anirban tram ke register mein uska naam 'Present' mark karde taaki uski bhatakti aatma ko aakhirkaar mukti mil sake."
+    "Rooh Anirban ko marne nahi aayi thi; wo chahti thi ki Anirban tram ke register mein uska naam 'Present' mark karde taaki uski bhatakti aatma ko aakhirkaar mukti mil sake.",
+    "Climax mein pata chalta hai ki Rohan kabhi exchange room ke andar pahuche hi nahi tha; 10 minute pehle jungle curve par uski bike accident mein slip ho gayi thi. Ye poori ghatna Operator 09 dwara uski bhatakti aatma ko 15-minute window mein wapas jagane ki koshish thi taaki wo behoshi se uth kar jalne se pehle bike ke paas se hat sake."
   ],
   "used_true_story_keys": [
     "nizam_secret_vault_guardian"
   ],
   "last_true_story_date": "2026-12-24T10:27:16.246121+00:00",
-  "episodes_completed": 6
+  "episodes_completed": 7
 }

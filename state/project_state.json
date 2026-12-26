@@ -1,7 +1,7 @@
 {
-  "episode_id": "ep_20261226_002659",
+  "episode_id": "ep_20261226_083054",
   "stage": "UPLOADED",
-  "created_at": "2026-12-26T00:26:59.816400+00:00",
+  "created_at": "2026-12-26T08:30:54.135944+00:00",
   "completed_scenes": [
     1,
     2,
@@ -25,12 +25,12 @@
     20
   ],
   "audit_attempts": 0,
-  "updated_at": "2026-12-26T00:54:37.354593+00:00",
+  "updated_at": "2026-12-26T10:03:24.701297+00:00",
   "last_upload_result": {
     "uploaded": true,
-    "video_id": "xdqVLnhaYCk",
-    "url": "https://www.youtube.com/watch?v=xdqVLnhaYCk",
-    "title": "Kolkata Ki Band Tram: Raat 2 Baje Andar Kisne Kaha 'Kiraya Dein'?",
+    "video_id": "eIQRIPkNeRA",
+    "url": "https://www.youtube.com/watch?v=eIQRIPkNeRA",
+    "title": "Trunk Call Room 9: Raat 2 Baje Band Switchboard Par Aaya Call!",
     "privacy": "private"
   }
 }
