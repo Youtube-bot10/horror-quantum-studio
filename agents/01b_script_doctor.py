@@ -1,3 +1,4 @@
+\import importlib
 import json
 import time
 from agents.config import (
@@ -5,13 +6,13 @@ from agents.config import (
     call_gemini,
     parse_json_safely,
 )
-from agents.01a_story_writer import (
-    ALLOWED_VISUAL_BEATS,
-    ALLOWED_BEAT_SFX,
-    ALLOWED_VOICE_PROFILES,
-    ALLOWED_EMOTIONS,
-    _normalize_shots,
-)
+
+_writer_mod = importlib.import_module("agents.01a_story_writer")
+ALLOWED_VISUAL_BEATS = _writer_mod.ALLOWED_VISUAL_BEATS
+ALLOWED_BEAT_SFX = _writer_mod.ALLOWED_BEAT_SFX
+ALLOWED_VOICE_PROFILES = _writer_mod.ALLOWED_VOICE_PROFILES
+ALLOWED_EMOTIONS = _writer_mod.ALLOWED_EMOTIONS
+_normalize_shots = _writer_mod._normalize_shots
 
 
 def polish_and_double_check_script() -> dict:
