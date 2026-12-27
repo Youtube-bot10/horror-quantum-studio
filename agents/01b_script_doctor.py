@@ -9,6 +9,8 @@ from agents.01a_story_writer import (
     ALLOWED_VISUAL_BEATS,
     ALLOWED_BEAT_SFX,
     ALLOWED_VOICE_PROFILES,
+    ALLOWED_EMOTIONS,
+    _normalize_shots,
 )
 
 
@@ -22,7 +24,7 @@ def polish_and_double_check_script() -> dict:
     polished_scenes = []
 
     print(
-        f"[01b_ScriptDoctor] Inspecting Originality, Hybrid Voice Flow & Visual Sync for {len(scenes)} scenes "
+        f"[01b_ScriptDoctor] V4 Dynamic-Cut, Emotion & Twist Audit for {len(scenes)} scenes "
         f"(Words: {draft.get('total_words', 0)})..."
     )
 
@@ -32,41 +34,44 @@ def polish_and_double_check_script() -> dict:
     for i in range(0, len(scenes), chunk_size):
         chunk = scenes[i : i + chunk_size]
         chunk_idx = (i // chunk_size) + 1
-        print(f"[01b_ScriptDoctor] Polishing Block {chunk_idx}/{total_blocks} (Scenes {chunk[0]['scene_id']}–{chunk[-1]['scene_id']})...")
+        print(f"[01b_ScriptDoctor] Upgrading Block {chunk_idx}/{total_blocks} (Scenes {chunk[0]['scene_id']}–{chunk[-1]['scene_id']})...")
 
         block_rule = ""
         if chunk_idx == 1:
+            block_rule = "HOOK CHECK: First 5 seconds must hit hard with curiosity/danger and crisp fast cuts."
+        elif chunk_idx == 3:
             block_rule = (
-                "OPENING HOOK CHECK: Make sure Scene 1 grabs attention within the first 5 seconds with high curiosity "
-                "(no slow boring warmup) and establishes the exact story location visually."
+                "CHASE ACTION CHECK: Ensure any chase/escape scene uses rapid 0.15s–1.2s `shots` cutting between "
+                "`hero_running_panting`, `ghost_chasing_pursuit`, `hero_running_lookback`, and `ghost_flash_01s` "
+                "with `panting_panic` emotion and `running_panting_chase` SFX!"
             )
         elif chunk_idx == total_blocks:
-            block_rule = (
-                "CLIMAX & OUTRO CHECK: Make sure the final twist hits hard, leaves genuine goosebumps, "
-                "and closes with a short natural narrator outro (1-2 lines)."
-            )
+            block_rule = "CLIMAX & FINAL TWIST CHECK: Deliver maximum goosebumps twist + crisp 1-line outro."
 
         prompt = f"""
-You are an Original Hindi Horror Script Doctor & Pacing Editor.
-Review and upgrade this script block so it feels addictive, emotional, original, and visually accurate.
+You are a Master Hindi Horror Script Doctor & Film Cut Editor.
+Upgrade this block so it has ZERO boredom, sharp sudden emotional shifts, and exact story-timed `shots`!
 
-UPGRADE CHECKLIST:
-1. HYBRID VOICE BALANCE: Ensure ~70-75% smooth gripping narration by `"NARRATOR_MAIN"` and ~25-30% natural live character dialogues (`HERO_MALE/FEMALE`, `SIDE_MALE/FEMALE`, `ELDER_MALE/FEMALE`, `GHOST_*`) at tense/emotional moments! Do NOT make it 100% monotone monologue, and do NOT make dialogues sound robotic.
-2. ZERO BORING LINES: Tighten any slow or repetitive sentence into crisp, natural bolchaal Devanagari Hindi (10-22 words per line).
-3. REAL FEAR & TWISTS: Characters should sound genuinely uneasy, surprised, or frightened—never flat.
-4. EXACT STORY-MATCHED VISUALS: Verify every line's `visual_beat` (from {ALLOWED_VISUAL_BEATS}) matches what the line actually describes (e.g., village -> bungalow -> interior -> close-up).
-5. TORCH LOGIC: `hold_torch` MUST be `false` unless there is an actual power cut or dark room/stairs search.
-6. SFX TIMING: Keep `sfx_sound` (from {ALLOWED_BEAT_SFX}) only on sharp horror/action beats.
-7. SAFE-ON: Original story, zero gore, zero self-harm.
-8. {block_rule}
+CHECKLIST:
+1. MULTI-VOICE ENGAGEMENT: Maintain ~65% expressive `"NARRATOR_MAIN"` + ~35% live spoken character dialogues (`HERO_*`, `SIDE_*`, `ELDER_*`, `GHOST_*`) so viewers NEVER get bored of one monotone voice!
+2. SUDDEN EMOTIONAL SHIFTS: Use `hushed_dread` before a scare, then immediately hit `sudden_jolt`, `panting_panic`, or `shocked_shout` when danger strikes!
+3. EXACT STORY-TIMED `shots` (0.1s / 0.5s / 1s / 3s): Never stay stuck on one boring static view during action or sudden moments! Split action lines into 2-4 fast `shots` using `"sec"` (e.g. `0.15` for flash, `0.9` for chase cut) or `"share"`.
+4. CHASE REALISM: Whenever the ghost chases the hero, cut back and forth between `hero_running_panting` (face visible, breathing hard) and `ghost_chasing_pursuit`!
+5. TORCH CHECK: `hold_torch` stays `false` unless hero is literally searching in darkness/power cut.
+6. SAFE-ON: Original story, zero gore, zero self-harm.
+7. {block_rule}
+
+ALLOWED_VISUAL_BEATS: {ALLOWED_VISUAL_BEATS}
+ALLOWED_BEAT_SFX: {ALLOWED_BEAT_SFX}
+ALLOWED_EMOTIONS: {ALLOWED_EMOTIONS}
 
 DRAFT SCENES TO UPGRADE:
 {json.dumps(chunk, ensure_ascii=False)}
 
 Return ONLY valid JSON:
 {{
-  "doctor_notes": "Short 1-line summary of improvements",
-  "scenes": [ ...upgraded scenes preserving all fields... ]
+  "doctor_notes": "Short 1-line upgrade note",
+  "scenes": [ ...upgraded scenes keeping exact structure & shots arrays... ]
 }}
 """
         upgraded = None
@@ -74,7 +79,7 @@ Return ONLY valid JSON:
             try:
                 raw = call_gemini(
                     prompt=prompt,
-                    system_instruction="You are an elite original Hindi horror script doctor. Return ONLY valid JSON.",
+                    system_instruction="You are an elite Hindi horror script doctor and film editor. Return ONLY valid JSON.",
                     expect_json=True,
                     temperature=0.68,
                     max_output_tokens=24576,
@@ -83,7 +88,7 @@ Return ONLY valid JSON:
                 cand = parsed.get("scenes", [])
                 if cand and len(cand) >= len(chunk) - 1:
                     upgraded = cand
-                    print(f"[01b_ScriptDoctor] Block {chunk_idx} upgraded -> {parsed.get('doctor_notes', 'OK')}")
+                    print(f"[01b_ScriptDoctor] Block {chunk_idx} sharpened -> {parsed.get('doctor_notes', 'OK')}")
                     break
             except Exception as e:
                 print(f"[01b_ScriptDoctor] Block {chunk_idx} retry {attempt+1}: {e}")
@@ -104,14 +109,15 @@ Return ONLY valid JSON:
                 continue
             vp = d.get("voice_profile", "NARRATOR_MAIN")
             d["voice_profile"] = vp if vp in ALLOWED_VOICE_PROFILES else "NARRATOR_MAIN"
-            d["emotion"] = d.get("emotion", "chilling_suspense")
-            vb = d.get("visual_beat", "old_hall_interior")
-            d["visual_beat"] = vb if vb in ALLOWED_VISUAL_BEATS else "old_hall_interior"
+            em = d.get("emotion", "chilling_suspense")
+            d["emotion"] = em if em in ALLOWED_EMOTIONS else "chilling_suspense"
+            d["shots"] = _normalize_shots(d, "old_hall_interior")
+            d["visual_beat"] = d["shots"][0]["beat"]
             d["hold_torch"] = bool(d.get("hold_torch", False))
             sfx = d.get("sfx_sound", "")
             d["sfx_sound"] = sfx if sfx in ALLOWED_BEAT_SFX else ""
             d["sfx_pop_word"] = str(d.get("sfx_pop_word", "") or "")[:18]
-            d["pause_after_ms"] = max(160, min(620, int(d.get("pause_after_ms", 250))))
+            d["pause_after_ms"] = max(140, min(580, int(d.get("pause_after_ms", 230))))
             total_words += len(txt.split())
             valid_dlgs.append(d)
         sc["dialogues"] = valid_dlgs
@@ -119,13 +125,13 @@ Return ONLY valid JSON:
     final_script = dict(draft)
     final_script["scenes"] = polished_scenes
     final_script["total_words"] = total_words
-    final_script["estimated_minutes"] = round(total_words / 145.0, 1)
+    final_script["estimated_minutes"] = round(total_words / 146.0, 1)
     final_script["double_checked_by_doctor"] = True
 
     out_path = WORK_DIR / "01b_final_script.json"
     out_path.write_text(json.dumps(final_script, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
-        f"[01b_ScriptDoctor] ORIGINAL HYBRID SCRIPT LOCKED -> {len(polished_scenes)} scenes, "
+        f"[01b_ScriptDoctor] V4 DYNAMIC-CUT SCRIPT LOCKED -> {len(polished_scenes)} scenes, "
         f"{total_words} words (~{final_script['estimated_minutes']} min)."
     )
     return final_script
