@@ -2,13 +2,18 @@ name: Quantum Horror Studio 24x7 Cloud Bot
 
 on:
   schedule:
-    # Har 8 ghante mein automatically chalega (multi-day checkpoint resume + daily upload)
-    - cron: "0 */8 * * *"
+    # Daily fix time: Rozana Subah 9:00 AM IST (03:30 UTC) par sirf 1 baar chalega
+    - cron: "30 3 * * *"
   workflow_dispatch:
     # Aap jab chahein GitHub Actions tab se 'Run workflow' dabakar turant chala sakte hain
 
 permissions:
   contents: write
+
+# Ek samay mein sirf 1 hi video banega; naya command purane chalte hue run ko kabhi band nahi karega
+concurrency:
+  group: horror-studio-single-run
+  cancel-in-progress: false
 
 jobs:
   produce-and-publish-horror:
