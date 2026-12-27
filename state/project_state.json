@@ -1,4 +1,37 @@
 {
-  "stage": "NEW",
-  "completed_scenes": []
+  "episode_id": "ep_20261227_072258",
+  "stage": "UPLOADED",
+  "created_at": "2026-12-27T07:22:58.132306+00:00",
+  "completed_scenes": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "audit_attempts": 0,
+  "updated_at": "2026-12-27T08:40:25.984250+00:00",
+  "animator_version": "v4_dynamic_cuts",
+  "last_upload_result": {
+    "uploaded": true,
+    "video_id": "q8kl7CEzNi0",
+    "url": "https://www.youtube.com/watch?v=q8kl7CEzNi0",
+    "title": "Varanasi Ke Purane Ghantaghar Ka Rahasya: 11:58 Baje Kya Hota Hai? | Horror Story",
+    "privacy": "private"
+  }
 }
