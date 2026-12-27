@@ -43,5 +43,14 @@
     "nizam_secret_vault_guardian"
   ],
   "last_true_story_date": "2026-12-24T10:27:16.246121+00:00",
-  "episodes_completed": 8
+  "episodes_completed": 8,
+  "used_archetypes": [
+    "ARCH_NIGHT_SHIFT"
+  ],
+  "used_hooks": [
+    "MIDNIGHT_CALL_OR_K"
+  ],
+  "used_twists_styles": [
+    "MIMIC_VOICE_TRAP: "
+  ]
 }
