@@ -8,79 +8,77 @@ from agents.config import (
     parse_json_safely,
 )
 
-# 8 completely different Indian horror sub-genres (rotates automatically so NO two videos repeat!)
+# 8 completely different Indian horror sub-genres (auto-rotates so NO two videos ever feel similar)
 STORY_ARCHETYPES = [
     {
         "id": "ARCH_BHOOT_BANGLA",
         "name": "Gaon / Shehar ka Purana Bhoot Bangla",
-        "vibe": "Isolated old mansion or ancestral bungalow in a village/small town with a dark past.",
+        "vibe": "Isolated old mansion or ancestral bungalow with a dark buried past and terrifying chase.",
         "starter_beats": ["village_road_night", "bangla_exterior_night", "old_hall_interior"],
     },
     {
         "id": "ARCH_HIGHWAY_NIGHT",
         "name": "Sunsaan Highway aur Raat ka Safar",
-        "vibe": "Late-night drive, lonely petrol pump or highway dhaba, strange hitchhiker or shortcut road.",
+        "vibe": "Late-night drive, lonely dhaba or shortcut road, sinister passenger and midnight pursuit.",
         "starter_beats": ["highway_night_road", "car_interior_night", "dhaba_or_busstop_night"],
     },
     {
         "id": "ARCH_RAILWAY_JOURNEY",
         "name": "Aakhiri Train aur Sunsaan Station",
-        "vibe": "Midnight train compartment, unscheduled halt at an abandoned station, strange co-passenger.",
+        "vibe": "Midnight train compartment, unscheduled halt at an eerie station, impossible co-passenger.",
         "starter_beats": ["railway_station_night", "train_compartment_night", "foggy_tracks_night"],
     },
     {
         "id": "ARCH_HOSTEL_PG",
         "name": "Hostel / Kiraye ka Kamra Mystery",
-        "vibe": "Student hostel, rented flat, locked adjacent room, strange roommate or night guard warning.",
+        "vibe": "Student hostel or rented flat, locked adjacent room, sudden midnight knocks and corridor chase.",
         "starter_beats": ["hostel_corridor_night", "bedroom_interior_night", "terrace_night"],
     },
     {
         "id": "ARCH_FOREST_VILLAGE",
         "name": "Jungle ka Rasta aur Gaon ka Shraap",
-        "vibe": "Remote Indian village near dense woods, forbidden banyan/temple path after sunset.",
+        "vibe": "Remote village near dense forest, forbidden path after sunset, relentless pursuit through trees.",
         "starter_beats": ["village_day_street", "forest_path_night", "old_temple_or_ghat"],
     },
     {
         "id": "ARCH_CURSED_OBJECT",
         "name": "Purani Shraapit Cheez / Antique",
-        "vibe": "An old mirror, radio, trunk, painting, or phone brought home that triggers escalating terror.",
+        "vibe": "An old mirror, radio, trunk, or painting brought home that unleashes escalating mind games.",
         "starter_beats": ["market_or_street_day", "living_room_night", "clue_object_closeup"],
     },
     {
         "id": "ARCH_NIGHT_SHIFT",
         "name": "Raat ki Duty (Hospital / Security / Office)",
-        "vibe": "Alone on night shift in an old hospital wing, warehouse, or dak-bungalow with eerie CCTV/calls.",
+        "vibe": "Alone on night shift in an old hospital wing or dak-bungalow with eerie corridor encounters.",
         "starter_beats": ["hospital_or_office_corridor", "old_hall_interior", "dark_stairs_search"],
     },
     {
         "id": "ARCH_FAMILY_SECRET",
         "name": "Purane Ghar ka Daba Hua Raaz",
-        "vibe": "Returning to an ancestral home where family elders hide a decades-old guilt and eerie rule.",
+        "vibe": "Returning to an ancestral home where elders hide a chilling decades-old secret.",
         "starter_beats": ["courtyard_day", "courtyard_night", "storeroom_dark"],
     },
 ]
 
-# 6 completely different high-retention opening hooks (ZERO repetitive openings!)
 HOOK_STYLES = [
-    "IN_MEDIA_RES_DANGER: Start right in the middle of a terrifying moment (e.g. a phone call, knock, or strange voice at 2 AM), then rewind 24 hours to explain how it began.",
-    "STRANGE_LOCAL_WARNING: Open with a chilling 2-sentence warning given by a local/elder that the protagonist laughed off—until that very night.",
-    "EVIDENCE_FIRST: Open with a bizarre physical clue found in the morning that has no logical explanation, immediately pulling the viewer into the mystery.",
-    "CONVERSATION_TRAP: Open with a short eerie 2-line exchange with someone who turns out to be impossible.",
-    "UNUSUAL_INCIDENT_FACT: Open with an intriguing real-feeling Indian place/legend fact that smoothly introduces the protagonist's night there.",
-    "DIRECT_QUESTION_MYSTERY: Open with a sharp relatable situation ('Kya aapne kabhi sunsaan sadak par...') that hooks curiosity in 5 seconds and dives straight into the story.",
+    "IN_MEDIA_RES_CHASE: Start straight in the middle of a breathless 10-second escape/danger moment, then cut back to explain how this nightmare began.",
+    "STRANGE_LOCAL_WARNING: Open with a chilling warning from a local/elder that the hero laughed off—until midnight.",
+    "IMPOSSIBLE_CLUE: Open with a shocking physical clue found in daylight that makes zero logical sense.",
+    "MIDNIGHT_CALL_OR_KNOCK: Open with a terrifying midnight knock or phone call from someone who shouldn't be there.",
+    "FORBIDDEN_PLACE_FACT: Open with an eerie local mystery about a real-feeling Indian place and drop straight into the hero's arrival.",
+    "PSYCHOLOGICAL_TRAP: Open with a sharp relatable question that instantly triggers curiosity and dives into the incident.",
 ]
 
-# 6 distinct climax twist engines (so endings NEVER feel predictable!)
 TWIST_STYLES = [
-    "THE_HELPER_WAS_THE_SPIRIT: The person who guided or saved the hero all night had actually died years ago.",
-    "HIDDEN_GUILT_CONFESSION: The haunting isn't random—someone the hero trusted caused the tragedy years back.",
-    "TIME_LOOP_OR_WRONG_PLACE: The place/train/house the hero stayed in was abandoned or burnt down decades ago.",
-    "MIMIC_VOICE_REVEAL: The voice calling the hero wasn't who they thought, exposing a chilling trap.",
-    "UNFINISHED_PROMISE_TWIST: The spirit wasn't trying to harm the hero—it was warning them against a real hidden danger.",
-    "CHILLING_OPEN_CLIFFHANGER: The nightmare seems over in bright daylight, until one final undeniable sign proves it followed them.",
+    "THE_HELPER_WAS_THE_SPIRIT: The person guiding or comforting the hero all night had actually died years ago.",
+    "HIDDEN_GUILT_CONFESSION: Someone the hero completely trusted caused the tragedy years back.",
+    "WRONG_PLACE_OR_TIME: The house, dhaba, or train coach the hero entered had been shut down decades ago.",
+    "MIMIC_VOICE_TRAP: The familiar voice calling the hero was the entity mimicking a loved one.",
+    "WARNING_NOT_ATTACK: The spirit wasn't trying to kill the hero—it was trying to stop a real hidden betrayal.",
+    "DAYLIGHT_CHILL_CLIFFHANGER: Everything seems over in morning sunlight, until one final undeniable sign proves it came home with them.",
 ]
 
-# Universal dynamic Indian horror visual beats (matches ANY story setting!)
+# Universal Visual Shots — including dedicated Chase, Panting Face, Ghost Pursuit & 0.1s Flash Cuts!
 ALLOWED_VISUAL_BEATS = [
     "village_day_street",
     "village_road_night",
@@ -105,7 +103,12 @@ ALLOWED_VISUAL_BEATS = [
     "old_temple_or_ghat",
     "market_or_street_day",
     "rainy_storm_night",
+    "light_flicker_room",
     "hero_shock_closeup",
+    "hero_running_panting",
+    "hero_running_lookback",
+    "ghost_chasing_pursuit",
+    "ghost_flash_01s",
     "character_talk_closeup",
     "elder_warning_closeup",
     "clue_object_closeup",
@@ -117,6 +120,8 @@ ALLOWED_VISUAL_BEATS = [
 
 ALLOWED_BEAT_SFX = [
     "",
+    "running_panting_chase",
+    "sudden_riser_hit",
     "footsteps_slow",
     "door_knock",
     "door_creak",
@@ -145,6 +150,19 @@ ALLOWED_VOICE_PROFILES = [
     "GHOST_MALE",
 ]
 
+ALLOWED_EMOTIONS = [
+    "calm_mystery",
+    "hushed_dread",
+    "chilling_suspense",
+    "sudden_jolt",
+    "nervous",
+    "trembling_fear",
+    "panting_panic",
+    "shocked_shout",
+    "whisper",
+    "eerie_ghost",
+]
+
 ACTS_BLUEPRINT = [
     {
         "act_number": 1,
@@ -152,54 +170,55 @@ ACTS_BLUEPRINT = [
         "scene_range": (1, 5),
         "target_words": 560,
         "goal": (
-            "Scene 1 opens with the assigned HOOK STYLE in the first 8 seconds—zero boring filler! "
-            "Establish the exact Indian setting visually step-by-step (e.g., if it's a village mansion, show the village first, then the mansion outside, then entering inside). "
-            "Introduce the protagonist and 1-2 realistic characters with short, natural dialogues while the Main Narrator smoothly drives ~75% of the story. "
-            "Plant 1-2 subtle eerie clues before the first scare."
+            "Scene 1 MUST grip within 5 seconds using the assigned HOOK STYLE. "
+            "Use story-driven shot cuts (1s–3s during fast hooks, normal pacing during setup). "
+            "Show locations logically step-by-step (e.g., village -> outside bangla -> inside room). "
+            "Mix Main Narrator (~65%) with live spoken character dialogues (~35%) so the audience feels real characters and never gets bored."
         ),
     },
     {
         "act_number": 2,
-        "act_name": "ESCALATION_AND_FIRST_TWIST",
+        "act_name": "FIRST_SCARE_AND_TWIST_ONE",
         "scene_range": (6, 10),
         "target_words": 580,
         "goal": (
-            "First undeniable supernatural event occurs! Build genuine suspense and emotional character reactions. "
-            "Include a sharp TWIST #1 (e.g., a local/witness contradicts what the hero believed, or a strange clue proves something is terribly wrong). "
-            "Keep scenes visually moving—mix locations, daytime inquiry/clues, and tense night moments."
+            "Deliver the first real paranormal jolt with sudden emotional shift (`hushed_dread` -> `sudden_jolt`) "
+            "and rapid sub-second visual cuts (`ghost_flash_01s` for 0.15s -> `hero_shock_closeup`!). "
+            "Drop TWIST #1 where a local/witness or clue completely flips what the hero believed!"
         ),
     },
     {
         "act_number": 3,
-        "act_name": "DEEP_MYSTERY_AND_TRAP",
+        "act_name": "TWIST_TWO_AND_TERRIFYING_CHASE",
         "scene_range": (11, 15),
         "target_words": 600,
         "goal": (
-            "The escape gets cut off or the truth goes much deeper (TWIST #2). "
-            "Characters speak with real fear and urgency—hero investigates the core mystery/clue and realizes the true danger. "
-            "First chilling close encounter with the supernatural entity (smartly built up, never cheesy)."
+            "Deliver TWIST #2 and a heart-pounding CHASE SEQUENCE! "
+            "When the ghost chases the hero, use RAPID 0.15s–1.2s action cuts inside `shots`: "
+            "`hero_running_panting` (hero sprinting & breathing hard, face clearly visible) -> "
+            "`ghost_chasing_pursuit` (ghost actively chasing right behind) -> "
+            "`hero_running_lookback` -> `ghost_flash_01s`! Use `panting_panic` emotion and `running_panting_chase` SFX."
         ),
     },
     {
         "act_number": 4,
-        "act_name": "CLIMAX_REVEAL_AND_SIGNATURE_ENDING",
+        "act_name": "MIND_BLOWING_CLIMAX_AND_FINAL_TWIST",
         "scene_range": (16, 20),
         "target_words": 620,
         "goal": (
-            "Deliver the high-tension climax, execute the assigned TWIST STYLE with maximum goosebumps, and resolve the dark backstory. "
-            "End with a crisp, memorable final twist beat and a natural 1-line channel outro inviting viewers to comment their thoughts & subscribe."
+            "Unleash the dark truth + TWIST #3 (assigned TWIST STYLE) in a gripping climax with dynamic fast cuts. "
+            "Follow with a false-safety morning breath, then hit ONE FINAL GOOSEBUMPS TWIST in the last 25 seconds "
+            "and close with a crisp 1-line channel outro."
         ),
     },
 ]
 
 
 def _pick_fresh_creative_combo(brief: dict, memory: dict) -> tuple[dict, str, str]:
-    """Selects a fresh Archetype, Hook, and Twist that wasn't used in recent episodes."""
     used_archs = memory.get("used_archetypes", [])[-4:]
     used_hooks = memory.get("used_hooks", [])[-3:]
     used_twists = memory.get("used_twists_styles", [])[-3:]
 
-    # Match brief's location naturally if possible, otherwise rotate fresh
     loc_text = (brief.get("setting_location", "") + " " + brief.get("title_hindi", "")).lower()
     preferred = None
     if any(k in loc_text for k in ("train", "station", "railway", "रेल", "स्टेशन")):
@@ -210,7 +229,7 @@ def _pick_fresh_creative_combo(brief: dict, memory: dict) -> tuple[dict, str, st
         preferred = STORY_ARCHETYPES[3]
     elif any(k in loc_text for k in ("hospital", "office", "guard", "अस्पताल", "ड्यूटी")):
         preferred = STORY_ARCHETYPES[6]
-    elif any(k in loc_text for k in ("forest", "jungle", "jung", "जंगल", "मंदिर", "घाट")):
+    elif any(k in loc_text for k in ("forest", "jungle", "जंगल", "मंदिर", "घाट")):
         preferred = STORY_ARCHETYPES[4]
 
     if preferred and preferred["id"] not in used_archs:
@@ -239,8 +258,8 @@ def _build_cast_guide(brief: dict) -> str:
     )
 
     lines = [
-        '- "NARRATOR_MAIN" : Main Channel Storyteller (Handles ~75% of the script: smooth, gripping, emotional narration)',
-        f'- "{hero_voice}" : {hero_name} (Main Protagonist — speaks live dialogues in tense/emotional moments)',
+        '- "NARRATOR_MAIN" : Main Expressive Storyteller (~65% of lines — shifts tone dynamically from hushed_dread to sudden_jolt!)',
+        f'- "{hero_voice}" : {hero_name} (Main Hero — speaks live dialogues, reacts in real panic/panting during chases!)',
     ]
     for sc in supports:
         vp = sc.get("voice_profile", "SIDE_MALE")
@@ -251,8 +270,38 @@ def _build_cast_guide(brief: dict) -> str:
     ghost_voice = ghost.get("gender_voice", "GHOST_FEMALE")
     if ghost_voice not in ("GHOST_FEMALE", "GHOST_MALE"):
         ghost_voice = "GHOST_FEMALE"
-    lines.append(f'- "{ghost_voice}" : {ghost.get("entity_name", "Unknown Entity")} (Supernatural entity — speaks only in key chilling moments)')
+    lines.append(f'- "{ghost_voice}" : {ghost.get("entity_name", "Unknown Entity")} (Supernatural entity)')
     return "\n".join(lines)
+
+
+def _normalize_shots(dlg: dict, fallback_beat: str) -> list[dict]:
+    raw_shots = dlg.get("shots")
+    clean = []
+    if isinstance(raw_shots, list):
+        for sh in raw_shots:
+            if not isinstance(sh, dict):
+                continue
+            b = sh.get("beat", fallback_beat)
+            if b not in ALLOWED_VISUAL_BEATS:
+                b = fallback_beat
+            item = {"beat": b}
+            if "sec" in sh and sh["sec"] is not None:
+                try:
+                    item["sec"] = max(0.1, min(12.0, float(sh["sec"])))
+                except Exception:
+                    item["share"] = 1.0
+            else:
+                try:
+                    item["share"] = max(0.04, min(1.0, float(sh.get("share", 0.5))))
+                except Exception:
+                    item["share"] = 0.5
+            clean.append(item)
+    if not clean:
+        vb = dlg.get("visual_beat", fallback_beat)
+        if vb not in ALLOWED_VISUAL_BEATS:
+            vb = fallback_beat
+        clean = [{"beat": vb, "share": 1.0}]
+    return clean[:5]
 
 
 def write_master_script() -> dict:
@@ -269,7 +318,7 @@ def write_master_script() -> dict:
     story_so_far_summary = "Kahani abhi shuru ho rahi hai."
 
     print(
-        f"[01a_Writer] Writing 100% Original Horror Script -> "
+        f"[01a_Writer] Writing V4 Dynamic-Cut Original Horror Script -> "
         f"Title: {brief['title_hindi']} | Archetype: {archetype['id']}"
     )
 
@@ -278,21 +327,22 @@ def write_master_script() -> dict:
         print(f"[01a_Writer] Writing Act {act['act_number']}/4 ({act['act_name']}, Scenes {s_start}-{s_end})...")
 
         prompt = f"""
-You are an Original Indian Cinematic Horror Screenwriter building a UNIQUE channel brand (NEVER copy any existing YouTube video or repeat old story templates!).
+You are an Original Indian Cinematic Horror Screenwriter & Film Editor.
+NEVER copy any old video! Write a 100% FRESH, twist-packed, heart-pounding Hindi horror screenplay.
 
-EPISODE CREATIVE IDENTITY (100% ORIGINAL FOR THIS EPISODE):
+EPISODE IDENTITY:
 - Title: {brief['title_hindi']}
 - True Story Mode?: {brief.get('is_true_story', False)}
-- Real Facts (if any): {brief.get('real_facts_summary', [])}
-- Assigned Story Archetype: {archetype['name']} ({archetype['vibe']})
-- Assigned Opening Hook Style (for Act 1): {hook_style}
-- Assigned Climax Twist Style (for Act 4): {twist_style}
-- Setting Location: {brief['setting_location']}
+- Real Facts: {brief.get('real_facts_summary', [])}
+- Genre Archetype: {archetype['name']} ({archetype['vibe']})
+- Hook Style (Act 1): {hook_style}
+- Twist Style (Act 4): {twist_style}
+- Setting: {brief['setting_location']}
 - Hero DNA: {json.dumps(brief['hero_dna'], ensure_ascii=False)}
 - Entity DNA: {json.dumps(brief['ghost_dna'], ensure_ascii=False)}
-- Previous Titles/Locations to NEVER repeat: {json.dumps(memory.get('used_titles', [])[-8:], ensure_ascii=False)}
+- Recent Titles to NEVER repeat: {json.dumps(memory.get('used_titles', [])[-8:], ensure_ascii=False)}
 
-HYBRID VOICE CAST (75% NARRATOR + 25% LIVE CHARACTER DIALOGUES):
+MULTI-VOICE CAST (NEVER ONE BORING MONOTONE VOICE!):
 {cast_guide}
 
 STORY SO FAR:
@@ -301,23 +351,22 @@ STORY SO FAR:
 ACT {act['act_number']} MISSION:
 {act['goal']}
 
-CRITICAL ORIGINALITY, EMOTION & VISUAL RULES:
-1. HYBRID STORYTELLING (MOST IMPORTANT):
-   - ~70-75% of lines MUST be spoken by `"NARRATOR_MAIN"` (smooth, gripping, suspenseful Hindi storytelling that keeps the listener hooked like an audiobook/cinema).
-   - ~25-30% of lines MUST be actual live spoken dialogues by the characters (`HERO_MALE/FEMALE`, `SIDE_MALE/FEMALE`, `ELDER_MALE/FEMALE`, `GHOST_FEMALE/MALE`) at emotional, scary, warning, or dramatic moments—so the story feels alive and cinematic!
-2. NATURAL, ADDICTIVE HINDI:
-   - Write all spoken `text` in natural, everyday Devanagari Hindi (short punchy sentences of 10-22 words).
-   - Zero boring slow descriptions, zero textbook words, zero flat reading—every scene must build real curiosity and dopamine!
-3. STORY-MATCHED VISUAL PROGRESSION (`visual_beat`):
-   - Every dialogue line MUST specify a `visual_beat` from ALLOWED_VISUAL_BEATS that matches what is literally happening in that line!
-   - Example: If the narrator describes reaching a village then seeing an old bungalow then stepping inside, line 1 = `village_road_night`, line 2 = `bangla_exterior_night`, line 3 = `old_hall_interior`, line 4 (character warning) = `elder_warning_closeup`!
-   - Change `visual_beat` frequently so the video feels dynamic and tailored strictly to THIS story.
-4. LOGICAL TORCH RULE (`hold_torch`):
-   - Keep `hold_torch: false` by default! Set `true` ONLY when the story explicitly mentions a power cut, dark basement/stairs, or holding a torch/lantern.
-5. REALISTIC SFX (`sfx_sound` & `sfx_pop_word`):
-   - Only on impactful moments (knock, thunder, creak, drop, gasp, ghost reveal), add a matching `sfx_sound` from ALLOWED_BEAT_SFX and short `sfx_pop_word` (optional, max 16 chars). Leave `""` on normal lines.
-6. SAFE-ON MONETIZATION RULE: 100% original fiction/folklore, zero graphic gore, zero self-harm.
-7. Generate exact {s_end - s_start + 1} scenes (scene_id {s_start} to {s_end}), 8-10 punchy lines per scene (~{act['target_words']} Hindi words).
+CRITICAL V4 CINEMA CUTTING & EMOTION RULES:
+1. ZERO FIXED CUT TIMING (0.1s TO 5s STORY-DRIVEN `shots` ARRAY!):
+   - Do NOT stay stuck on one shot for 5-8 seconds! Every dialogue line has a `"shots"` array that cuts EXACTLY when the story action happens!
+   - You can specify exact seconds `"sec"` (like `0.15` for a scary 0.15s flash, `0.8` for a fast 0.8s cut, `1.2` for a chase cut) OR `"share"` (fraction of the line).
+   - Example during a CHASE line ("वो मेरे ठीक पीछे थी, मैं पूरी जान लगाकर भागा!"):
+     `"shots": [{{"beat": "hero_running_panting", "sec": 1.1}}, {{"beat": "ghost_chasing_pursuit", "sec": 0.9}}, {{"beat": "hero_running_lookback", "sec": 1.0}}]`
+   - Example during a SUDDEN SCARE line ("तभी अचानक शीशे में उसका चेहरा चमका!"):
+     `"shots": [{{"beat": "old_hall_interior", "sec": 0.9}}, {{"beat": "ghost_flash_01s", "sec": 0.15}}, {{"beat": "hero_shock_closeup", "share": 1.0}}]`
+   - During calm dialogue/setup, 1-2 shots is totally fine. Let the STORY decide the exact cut speed!
+2. REAL FEELING & SUDDENNESS IN VOICE (`emotion` from {ALLOWED_EMOTIONS}):
+   - Mix ~65% `"NARRATOR_MAIN"` + ~35% live characters (`HERO_*`, `SIDE_*`, `ELDER_*`, `GHOST_*`) so it's NEVER boring!
+   - When something sudden happens ("तभी अचानक...", "एकदम से..."), switch emotion from `hushed_dread` to `sudden_jolt` or `panting_panic`!
+3. TORCH RULE (`hold_torch`): Keep `false` by default! Set `true` ONLY during actual darkness/power-cut search.
+4. NATURAL ADDICTIVE HINDI: Crisp everyday Devanagari Hindi (8-20 words per line), twist after twist, zero boring filler.
+5. SAFE-ON: Zero gore, zero self-harm.
+6. Generate exact {s_end - s_start + 1} scenes (scene_id {s_start} to {s_end}), 8-10 punchy lines per scene (~{act['target_words']} words).
 
 ALLOWED_VISUAL_BEATS: {ALLOWED_VISUAL_BEATS}
 ALLOWED_BEAT_SFX: {ALLOWED_BEAT_SFX}
@@ -325,30 +374,32 @@ ALLOWED_BEAT_SFX: {ALLOWED_BEAT_SFX}
 Return ONLY valid JSON:
 {{
   "act_number": {act['act_number']},
-  "act_summary_for_next_act": "2-3 sentence summary of key plot events, character names & clues",
+  "act_summary_for_next_act": "2-3 sentence summary of clues, character names & twists",
   "scenes": [
     {{
       "scene_id": {s_start},
       "act": {act['act_number']},
-      "scene_title": "Short scene title",
-      "location_detail": "Exact Indian place for this scene",
-      "visual_action_summary": "What happens visually in this scene",
+      "scene_title": "Short title",
+      "location_detail": "Exact place",
+      "visual_action_summary": "Action happening here",
       "time_of_day": "night | day | evening | storm_night",
       "ghost_present": false,
       "hero_aware_of_ghost": false,
-      "ghost_visibility": "none | behind_hero_back | distant_shadow | partial_peek | full_faceoff",
       "emotion_intensity": 6,
       "dialogues": [
         {{
           "speaker_name": "Narrator",
           "voice_profile": "NARRATOR_MAIN",
-          "emotion": "chilling_suspense",
-          "visual_beat": "bangla_exterior_night",
+          "emotion": "hushed_dread",
+          "shots": [
+            {{"beat": "bangla_exterior_night", "sec": 1.4}},
+            {{"beat": "old_hall_interior", "share": 1.0}}
+          ],
           "hold_torch": false,
           "sfx_sound": "",
           "sfx_pop_word": "",
-          "pause_after_ms": 240,
-          "text": "Natural gripping Devanagari Hindi line..."
+          "pause_after_ms": 220,
+          "text": "Crisp gripping Devanagari Hindi line..."
         }}
       ]
     }}
@@ -360,7 +411,7 @@ Return ONLY valid JSON:
             try:
                 raw = call_gemini(
                     prompt=prompt,
-                    system_instruction="You are an original Indian horror screenwriter. Return ONLY valid JSON without unescaped double quotes.",
+                    system_instruction="You are an original Indian horror screenwriter and film editor. Return ONLY valid JSON without unescaped quotes.",
                     expect_json=True,
                     temperature=0.90,
                     max_output_tokens=24576,
@@ -389,8 +440,10 @@ Return ONLY valid JSON:
             total_words += len(d.get("text", "").split())
             vp = d.get("voice_profile", "NARRATOR_MAIN")
             d["voice_profile"] = vp if vp in ALLOWED_VOICE_PROFILES else "NARRATOR_MAIN"
-            vb = d.get("visual_beat", archetype["starter_beats"][0])
-            d["visual_beat"] = vb if vb in ALLOWED_VISUAL_BEATS else "old_hall_interior"
+            em = d.get("emotion", "chilling_suspense")
+            d["emotion"] = em if em in ALLOWED_EMOTIONS else "chilling_suspense"
+            d["shots"] = _normalize_shots(d, archetype["starter_beats"][0])
+            d["visual_beat"] = d["shots"][0]["beat"]
             d["hold_torch"] = bool(d.get("hold_torch", False))
             sfx = d.get("sfx_sound", "")
             d["sfx_sound"] = sfx if sfx in ALLOWED_BEAT_SFX else ""
@@ -410,14 +463,14 @@ Return ONLY valid JSON:
         "era_and_weather": brief["era_and_weather"],
         "plot_twists": brief["plot_twists"],
         "total_words": total_words,
-        "estimated_minutes": round(total_words / 145.0, 1),
+        "estimated_minutes": round(total_words / 146.0, 1),
         "scenes": all_scenes,
     }
 
     out_path = WORK_DIR / "01a_draft_script.json"
     out_path.write_text(json.dumps(draft_script, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
-        f"[01a_Writer] Original Hybrid Script Complete -> {len(all_scenes)} scenes, {total_words} words "
+        f"[01a_Writer] V4 Dynamic-Cut Draft Complete -> {len(all_scenes)} scenes, {total_words} words "
         f"(~{draft_script['estimated_minutes']} min) | Genre: {archetype['id']}"
     )
     return draft_script
