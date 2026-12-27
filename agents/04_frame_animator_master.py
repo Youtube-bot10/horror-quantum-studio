@@ -16,17 +16,17 @@ from agents.config import (
 )
 
 # ==============================================================================
-# V2 QUANTUM CRISP 30-FPS 2D HORROR CINEMA ENGINE
-# - Granny-Style Fresh Visible Interiors & Crisp Moonlit Exteriors (Zero Muddy Dark)
-# - Signature Channel-Identity 2D Anime/Webtoon Characters (Fear Pupils, Sweat, Lip-Sync)
-# - Intelligent Multi-Angle Camera Cuts (Hero CU, Room Search, Behind-Back Lurk, Ghost CU)
+# V4 ACTION-CUT 30-FPS 2D HORROR CINEMA ENGINE
+# - True Sub-Second Story-Driven Cuts (0.1s Flash / 0.8s Chase / Steady Drama)
+# - Dedicated Running + Panting Face + Look-Back + Ghost Pursuit Animations
+# - Crisp Clear Lighting Everywhere (Zero Muddy Dark, Empty Hands Unless Torch)
 # ==============================================================================
 ANIMATION_ENGINE_HTML = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <style>
-  html, body { margin: 0; padding: 0; overflow: hidden; background: #141c26; }
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #121922; }
   canvas { display: block; width: 1280px; height: 720px; }
 </style>
 </head>
@@ -50,18 +50,18 @@ function mulberry32(seed) {
 let SCENE_SEED = null;
 
 function initParticles(sceneId) {
-  const rng = mulberry32(sceneId * 9187 + 421);
+  const rng = mulberry32(sceneId * 9187 + 733);
   const rain = [];
-  for (let i = 0; i < 140; i++) {
-    rain.push({ x: rng() * W, y: rng() * H, len: 22 + rng() * 26, spd: 20 + rng() * 14 });
+  for (let i = 0; i < 150; i++) {
+    rain.push({ x: rng() * W, y: rng() * H, len: 20 + rng() * 24, spd: 22 + rng() * 14 });
   }
   const dust = [];
-  for (let i = 0; i < 42; i++) {
-    dust.push({ x: rng() * W, y: rng() * H, r: 1.4 + rng() * 2.2, ph: rng() * 6.28, spd: 0.35 + rng() * 0.7 });
+  for (let i = 0; i < 36; i++) {
+    dust.push({ x: rng() * W, y: rng() * H, r: 1.4 + rng() * 2.0, ph: rng() * 6.28, spd: 0.3 + rng() * 0.65 });
   }
   const stars = [];
-  for (let i = 0; i < 65; i++) {
-    stars.push({ x: rng() * W, y: rng() * 250, r: 0.9 + rng() * 1.5, ph: rng() * 6.28 });
+  for (let i = 0; i < 70; i++) {
+    stars.push({ x: rng() * W, y: rng() * 240, r: 0.9 + rng() * 1.4, ph: rng() * 6.28 });
   }
   SCENE_SEED = { sceneId, rain, dust, stars };
 }
@@ -84,748 +84,856 @@ function shadeHex(hex, factor) {
 }
 
 // ============================================================================
-// 1. INTELLIGENT MULTI-ANGLE FILM CAMERA DIRECTOR (CUTS LIKE A REAL MOVIE!)
+// 1. STORY-MATCHED 2D BACKGROUNDS (INCLUDING HIGH-SPEED CHASE SCROLLING!)
 // ============================================================================
-function pickCurrentShot(t, prog, cfg, activeSpeaker) {
-  const plan = cfg.shot_plan || "suspense_hero_search_cuts";
-  const aware = !!cfg.hero_aware_of_ghost;
-  const ghostExists = cfg.ghost_action && cfg.ghost_action !== "hidden";
-
-  // Priority 1: Speaker-driven dynamic film cross-cutting!
-  if (activeSpeaker.startsWith("GHOST_") && ghostExists) {
-    return (Math.floor(t / 3.8) % 2 === 0) ? "GHOST_CLOSEUP" : "FACEOFF_WIDE";
+function drawSkyAndMoonOrSun(isDay, t, isStorm) {
+  const grad = ctx.createLinearGradient(0, 0, 0, 480);
+  if (isDay) {
+    grad.addColorStop(0, "#76a8cc");
+    grad.addColorStop(0.55, "#b9d4e3");
+    grad.addColorStop(1, "#e8d6b8");
+  } else if (isStorm) {
+    grad.addColorStop(0, "#152030");
+    grad.addColorStop(0.6, "#253b4f");
+    grad.addColorStop(1, "#354f63");
+  } else {
+    grad.addColorStop(0, "#16263d");
+    grad.addColorStop(0.58, "#274363");
+    grad.addColorStop(1, "#395a78");
   }
-  if (activeSpeaker.startsWith("HERO_")) {
-    const cycle = Math.floor(t / 4.2) % 3;
-    if (aware && ghostExists) {
-      return cycle === 0 ? "HERO_CLOSEUP" : (cycle === 1 ? "OVER_SHOULDER_GHOST" : "FACEOFF_WIDE");
-    }
-    if (!aware && ghostExists) {
-      return cycle === 0 ? "HERO_CLOSEUP" : (cycle === 1 ? "BEHIND_BACK_LURK" : "HERO_SEARCH_MEDIUM");
-    }
-    return cycle === 0 ? "HERO_CLOSEUP" : "HERO_SEARCH_MEDIUM";
-  }
-  if (activeSpeaker.startsWith("SIDE_") || activeSpeaker === "ELDER_MALE") {
-    return (Math.floor(t / 4.5) % 2 === 0) ? "TWO_SHOT_DIALOGUE" : "HERO_CLOSEUP";
-  }
-
-  // Priority 2: Narrator / Atmospheric shot progression (changes every ~4.6 seconds)
-  const beat = Math.floor(t / 4.6);
-
-  if (plan === "intro_cinematic_establish") {
-    const seq = ["ESTABLISH_WIDE", "HERO_SEARCH_MEDIUM", "HERO_CLOSEUP", "ESTABLISH_WIDE"];
-    return seq[beat % seq.length];
-  }
-  if (plan === "behind_hero_lurk_cuts" && ghostExists && !aware) {
-    // Viewer clearly sees ghost creeping BEHIND hero's back while hero searches ahead!
-    const seq = ["HERO_SEARCH_MEDIUM", "BEHIND_BACK_LURK", "HERO_CLOSEUP", "BEHIND_BACK_LURK", "GHOST_PEEK_DETAIL"];
-    return seq[beat % seq.length];
-  }
-  if ((plan === "ghost_reveal_cross_cuts" || plan === "climax_intense_faceoff") && ghostExists && aware) {
-    const seq = ["FACEOFF_WIDE", "HERO_CLOSEUP", "GHOST_CLOSEUP", "OVER_SHOULDER_GHOST"];
-    return seq[beat % seq.length];
-  }
-  if (plan === "dialogue_two_person_cuts" || cfg.has_supporting_char) {
-    const seq = ["TWO_SHOT_DIALOGUE", "HERO_CLOSEUP", "ESTABLISH_WIDE"];
-    return seq[beat % seq.length];
-  }
-
-  // Default suspense search cuts (clean, logical, never static)
-  const seq = ["ESTABLISH_WIDE", "HERO_SEARCH_MEDIUM", "HERO_CLOSEUP", "ROOM_POV_SWEEP"];
-  return seq[beat % seq.length];
-}
-
-// ============================================================================
-// 2. GRANNY-STYLE CRISP CLEAR ENVIRONMENTS (WOOD, WALLS, DOORS, HAVELI, MOON)
-// ============================================================================
-function drawGrannyInterior(env, light, t, panX, flicker, doorAjar) {
-  const wallBase = light.wall || "#554b41";
-  const wallDark = shadeHex(wallBase, 0.72);
-  const wallLight = shadeHex(wallBase, 1.15);
-  const floorBase = light.floor || "#423429";
-
-  // Crisp ceiling
-  ctx.fillStyle = shadeHex(wallBase, 0.58);
-  ctx.fillRect(-100, 0, W + 200, 125);
-
-  // Back wall (clearly visible aged plaster & vintage vertical wallpaper stripes)
-  ctx.fillStyle = wallBase;
-  ctx.fillRect(-100, 115, W + 200, 420);
-
-  // Clean subtle wallpaper stripes for crisp architectural texture
-  ctx.fillStyle = shadeHex(wallBase, 0.90);
-  for (let x = -80; x < W + 160; x += 46) {
-    ctx.fillRect(x + panX * 0.4, 115, 16, 420);
-  }
-
-  // Aged Granny-house wall cracks & peeling plaster patches (sharp lines, zero blur!)
-  ctx.strokeStyle = "#261f1b";
-  ctx.lineWidth = 2.2;
-  const crackXs = [190, 520, 990];
-  for (const cx of crackXs) {
-    ctx.beginPath();
-    ctx.moveTo(cx + panX * 0.4, 155);
-    ctx.lineTo(cx + 14 + panX * 0.4, 210);
-    ctx.lineTo(cx - 8 + panX * 0.4, 265);
-    ctx.lineTo(cx + 10 + panX * 0.4, 305);
-    ctx.stroke();
-  }
-
-  // Crisp Wooden Baseboard Molding Trim
-  ctx.fillStyle = "#2e221a";
-  ctx.fillRect(-100, 515, W + 200, 22);
-  ctx.strokeStyle = "#16100c";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(-100, 515, W + 200, 22);
-
-  // Crisp Granny Wooden Floorboards with Perspective Planks
-  const fGrad = ctx.createLinearGradient(0, 535, 0, H);
-  fGrad.addColorStop(0, floorBase);
-  fGrad.addColorStop(1, shadeHex(floorBase, 1.25));
-  ctx.fillStyle = fGrad;
-  ctx.fillRect(-100, 535, W + 200, H - 520);
-
-  ctx.strokeStyle = "#1c1510";
-  ctx.lineWidth = 2;
-  for (let i = -5; i <= 11; i++) {
-    ctx.beginPath();
-    ctx.moveTo(640 + i * 95 + panX * 0.4, 535);
-    ctx.lineTo(640 + i * 175 + panX * 0.7, H);
-    ctx.stroke();
-  }
-  for (const fy of [570, 615, 668]) {
-    ctx.beginPath(); ctx.moveTo(-100, fy); ctx.lineTo(W + 100, fy); ctx.stroke();
-  }
-
-  // Centerpiece Wooden Door (Granny house classic — slightly ajar with dark gap!)
-  const dx = 760 + panX * 0.45, dy = 185, dw = 175, dh = 350;
-  // Dark doorway opening behind door
-  ctx.fillStyle = "#11161f";
-  ctx.fillRect(dx, dy, dw, dh);
-  ctx.strokeStyle = "#261c15";
-  ctx.lineWidth = 10;
-  ctx.strokeRect(dx - 4, dy - 4, dw + 8, dh + 6);
-
-  // Wooden door leaf (ajar or closed)
-  const ajarShift = doorAjar ? 38 : 0;
-  ctx.fillStyle = "#5c3e2b";
-  ctx.fillRect(dx + ajarShift, dy, dw - ajarShift, dh);
-  ctx.strokeStyle = "#1a110b";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(dx + ajarShift, dy, dw - ajarShift, dh);
-  // Door inset panels
-  if (dw - ajarShift > 60) {
-    ctx.strokeStyle = "#3a2518";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(dx + ajarShift + 18, dy + 22, dw - ajarShift - 36, 130);
-    ctx.strokeRect(dx + ajarShift + 18, dy + 178, dw - ajarShift - 36, 145);
-    // Brass doorknob
-    ctx.fillStyle = "#d9ad5b";
-    ctx.beginPath(); ctx.arc(dx + ajarShift + 22, dy + 195, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#1a110b"; ctx.lineWidth = 1.5; ctx.stroke();
-  }
-
-  // Tall Moonlit Window on Left Wall (casts crisp cool blue light into room)
-  const wx = 170 + panX * 0.45, wy = 185, ww = 165, wh = 225;
-  ctx.fillStyle = "#263c59";
-  ctx.fillRect(wx, wy, ww, wh);
-  // Crisp moon visible outside window
-  ctx.fillStyle = "#e8f3ff";
-  ctx.beginPath(); ctx.arc(wx + 115, wy + 62, 22, 0, Math.PI * 2); ctx.fill();
-  // Window wooden mullions
-  ctx.strokeStyle = "#261d17";
-  ctx.lineWidth = 8;
-  ctx.strokeRect(wx, wy, ww, wh);
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(wx + ww / 2, wy); ctx.lineTo(wx + ww / 2, wy + wh);
-  ctx.moveTo(wx, wy + wh / 2); ctx.lineTo(wx + ww, wy + wh / 2);
-  ctx.stroke();
-
-  // Vintage Framed Wall Portrait & Antique Pendulum Clock
-  const px = 475 + panX * 0.45;
-  ctx.fillStyle = "#3d2c1e";
-  ctx.fillRect(px, 210, 115, 145);
-  ctx.fillStyle = "#696158";
-  ctx.fillRect(px + 12, 222, 91, 121);
-  // Eerie silhouette inside antique frame
-  ctx.fillStyle = "#2a2724";
-  ctx.beginPath(); ctx.arc(px + 57, 266, 20, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(px + 57, 326, 32, 34, 0, Math.PI, 0); ctx.fill();
-  ctx.strokeStyle = "#1c140d"; ctx.lineWidth = 3;
-  ctx.strokeRect(px, 210, 115, 145);
-
-  if (env === "old_room_lantern") {
-    // Antique Wooden Table & Ticking Wall Clock
-    const cx = 1045 + panX * 0.45;
-    ctx.fillStyle = "#4d3322";
-    ctx.fillRect(cx - 28, 210, 56, 130);
-    ctx.strokeStyle = "#1b110a"; ctx.lineWidth = 3; ctx.strokeRect(cx - 28, 210, 56, 130);
-    ctx.fillStyle = "#e6dcc8";
-    ctx.beginPath(); ctx.arc(cx, 245, 22, 0, Math.PI * 2); ctx.fill();
-    ctx.stroke();
-    // Swinging brass pendulum
-    const pend = Math.sin(t * 3.14) * 10;
-    ctx.strokeStyle = "#d9ad5b"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(cx, 275); ctx.lineTo(cx + pend, 322); ctx.stroke();
-    ctx.fillStyle = "#d9ad5b";
-    ctx.beginPath(); ctx.arc(cx + pend, 322, 7, 0, Math.PI * 2); ctx.fill();
-  }
-
-  // Hanging Warm Ceiling Bulb (signature crisp Granny-house lighting!)
-  const bx = 580 + panX * 0.35 + Math.sin(t * 1.6) * 5;
-  ctx.strokeStyle = "#141418"; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.moveTo(580 + panX * 0.35, 0); ctx.lineTo(bx, 118); ctx.stroke();
-  ctx.fillStyle = "#323842";
-  ctx.beginPath(); ctx.moveTo(bx - 22, 118); ctx.lineTo(bx + 22, 118); ctx.lineTo(bx + 12, 102); ctx.lineTo(bx - 12, 102); ctx.closePath(); ctx.fill();
-
-  const bGlow = 0.78 + 0.22 * flicker;
-  ctx.fillStyle = "#fff5cc";
-  ctx.beginPath(); ctx.arc(bx, 126, 9, 0, Math.PI * 2); ctx.fill();
-
-  const cone = ctx.createRadialGradient(bx, 130, 12, bx, 340, 440);
-  cone.addColorStop(0, hexToRgba(light.practical || "#ffd787", 0.34 * bGlow));
-  cone.addColorStop(0.55, hexToRgba(light.practical || "#ffd787", 0.11 * bGlow));
-  cone.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = cone;
-  ctx.fillRect(0, 0, W, H);
-}
-
-function drawCrispOutdoor(env, stylePal, light, t, panX, flicker, lightningFlash) {
-  // Crisp visible moonlit night sky
-  const grad = ctx.createLinearGradient(0, 0, 0, 520);
-  grad.addColorStop(0, stylePal.sky_top);
-  grad.addColorStop(0.6, stylePal.sky_bot);
-  grad.addColorStop(1, light.ambient);
   ctx.fillStyle = grad;
-  ctx.fillRect(-100, 0, W + 200, H);
+  ctx.fillRect(0, 0, W, H);
 
-  // Stars
-  for (const s of SCENE_SEED.stars) {
-    const a = 0.4 + 0.4 * Math.sin(t * 1.9 + s.ph);
-    ctx.fillStyle = `rgba(235,245,255,${a})`;
-    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+  if (isDay) {
+    const sx = 980, sy = 115;
+    const halo = ctx.createRadialGradient(sx, sy, 20, sx, sy, 190);
+    halo.addColorStop(0, "rgba(255,248,215,0.95)");
+    halo.addColorStop(0.35, "rgba(255,230,165,0.35)");
+    halo.addColorStop(1, "rgba(255,230,165,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(sx, sy, 190, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff7d6";
+    ctx.beginPath(); ctx.arc(sx, sy, 38, 0, Math.PI * 2); ctx.fill();
+  } else {
+    for (const s of SCENE_SEED.stars) {
+      const a = (isStorm ? 0.16 : 0.42) + 0.35 * Math.sin(t * 1.8 + s.ph);
+      ctx.fillStyle = `rgba(235,246,255,${a})`;
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    if (!isStorm) {
+      const mx = 1005, my = 118;
+      const halo = ctx.createRadialGradient(mx, my, 24, mx, my, 220);
+      halo.addColorStop(0, "rgba(244,251,255,0.95)");
+      halo.addColorStop(0.26, "rgba(154,200,240,0.38)");
+      halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(mx, my, 220, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f2f8ff";
+      ctx.beginPath(); ctx.arc(mx, my, 38, 0, Math.PI * 2); ctx.fill();
+    }
   }
+}
 
-  // Crisp glowing full moon
-  const mx = 980 + panX * 0.1, my = 128;
-  const halo = ctx.createRadialGradient(mx, my, 28, mx, my, 250);
-  halo.addColorStop(0, "rgba(242,250,255,0.95)");
-  halo.addColorStop(0.22, hexToRgba(light.rim, 0.42));
-  halo.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = halo;
-  ctx.beginPath(); ctx.arc(mx, my, 250, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#f4f9ff";
-  ctx.beginPath(); ctx.arc(mx, my, 40, 0, Math.PI * 2); ctx.fill();
-
-  // Distant clean hills
-  ctx.fillStyle = shadeHex(light.ambient, 0.72);
+function drawTree(tx, ty, sc, isDay, t) {
+  const sw = Math.sin(t * 1.2 + tx) * 4;
+  ctx.save(); ctx.translate(tx, ty); ctx.scale(sc, sc);
+  ctx.fillStyle = isDay ? "#5c4534" : "#252f38";
+  ctx.strokeStyle = "#11161d"; ctx.lineWidth = 2.8;
   ctx.beginPath();
-  ctx.moveTo(-100, 520);
-  for (let x = -100; x <= W + 150; x += 90) {
-    ctx.lineTo(x + panX * 0.2, 430 + Math.sin(x * 0.008) * 34);
-  }
-  ctx.lineTo(W + 150, H); ctx.lineTo(-100, H); ctx.closePath(); ctx.fill();
+  ctx.moveTo(-28, 0); ctx.quadraticCurveTo(-14, -140, -10, -260);
+  ctx.lineTo(16, -260); ctx.quadraticCurveTo(20, -140, 34, 0);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
 
-  // Crisp Indian Haveli / Station / Courtyard landmark
-  if (env === "haunted_haveli_exterior" || env === "misty_village_road" || env === "abandoned_courtyard_well") {
-    const hx = 560 + panX * 0.42, hy = 155;
-    ctx.fillStyle = "#3a4654";
-    ctx.fillRect(hx, hy + 70, 520, 305);
-    ctx.fillStyle = "#465566";
-    ctx.fillRect(hx + 35, hy + 18, 135, 58);
-    ctx.fillRect(hx + 350, hy + 18, 135, 58);
-    ctx.beginPath(); ctx.arc(hx + 260, hy + 70, 62, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = isDay ? "#3c6e47" : "#1d313d";
+  [[-68, -255, 76], [0, -295, 96], [70, -250, 78]].forEach(([px, py, pr]) => {
+    ctx.beginPath(); ctx.arc(px + sw * 0.4, py, pr, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = isDay ? "#26472d" : "#101c24"; ctx.lineWidth = 2.5; ctx.stroke();
+  });
+  ctx.restore();
+}
 
-    // Crisp architectural ink lines & moonlight rim
-    ctx.strokeStyle = "#161d26";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(hx, hy + 70, 520, 305);
-    ctx.strokeStyle = hexToRgba(light.rim, 0.75);
-    ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(hx, hy + 70); ctx.lineTo(hx + 520, hy + 70); ctx.stroke();
+function drawFastChaseBackground(t, flicker, isGhostView) {
+  // High-speed parallax scrolling corridor/moonlit lane so running speed feels REAL!
+  const speed = isGhostView ? 580 : 660;
+  const scroll = (t * speed) % 320;
 
-    // Arched glowing windows
-    [70, 165, 315, 410].forEach((ox, i) => {
-      ctx.fillStyle = i === 1 ? hexToRgba(light.practical, 0.55 + flicker * 0.35) : "#192330";
-      ctx.beginPath();
-      ctx.moveTo(hx + ox, hy + 195);
-      ctx.lineTo(hx + ox, hy + 132);
-      ctx.quadraticCurveTo(hx + ox + 22, hy + 108, hx + ox + 44, hy + 132);
-      ctx.lineTo(hx + ox + 44, hy + 195);
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = "#161d26"; ctx.lineWidth = 2.5; ctx.stroke();
-    });
+  // Crisp eerie moonlit night-hall / lane backdrop (NEVER pitch black!)
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, isGhostView ? "#241926" : "#1c2b3d");
+  bg.addColorStop(0.65, isGhostView ? "#3b2633" : "#2f4459");
+  bg.addColorStop(1, "#252e38");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
 
-    // Main arched haveli gate
-    ctx.fillStyle = "#121924";
-    ctx.beginPath();
-    ctx.moveTo(hx + 205, hy + 375);
-    ctx.lineTo(hx + 205, hy + 245);
-    ctx.quadraticCurveTo(hx + 260, hy + 195, hx + 315, hy + 245);
-    ctx.lineTo(hx + 315, hy + 375);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = hexToRgba(light.rim, 0.65); ctx.lineWidth = 3; ctx.stroke();
-  } else if (env === "lonely_railway_station") {
-    const sx = 150 + panX * 0.4;
-    ctx.fillStyle = "#3c4957";
-    ctx.fillRect(sx, 250, 820, 26);
-    for (let p = 0; p < 4; p++) ctx.fillRect(sx + 70 + p * 210, 276, 18, 250);
-    // Warm crisp platform lamp
-    const lx = sx + 380, ly = 290;
-    const lg = ctx.createRadialGradient(lx, ly, 6, lx, ly, 210);
-    lg.addColorStop(0, hexToRgba(light.practical, 0.72 * (0.8 + flicker * 0.2)));
+  // Rushing vertical pillars / trees & passing overhead lamps
+  for (let x = -320; x <= W + 320; x += 320) {
+    const px = x - scroll;
+    // Aged wall panel / pillar zooming past
+    ctx.fillStyle = isGhostView ? "#33212c" : "#263747";
+    ctx.fillRect(px, 0, 62, 540);
+    ctx.strokeStyle = "#121821"; ctx.lineWidth = 3;
+    ctx.strokeRect(px, 0, 62, 540);
+
+    // Passing arched window or doorway
+    ctx.fillStyle = "#172330";
+    ctx.fillRect(px + 110, 155, 130, 260);
+    ctx.strokeStyle = "#121821"; ctx.lineWidth = 4;
+    ctx.strokeRect(px + 110, 155, 130, 260);
+
+    // Warm passing corridor lamp glow (keeps runner's face bright & crisp!)
+    const lg = ctx.createRadialGradient(px + 31, 120, 8, px + 31, 240, 220);
+    lg.addColorStop(0, `rgba(255,214,135,${0.34 * flicker})`);
     lg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = lg;
-    ctx.beginPath(); ctx.arc(lx, ly, 210, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#fff4c2";
-    ctx.beginPath(); ctx.arc(lx, ly, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px + 31, 180, 220, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Crisp Swaying Banyan Trees framing edges
-  const drawTree = (tx, ty, sc) => {
-    const sw = Math.sin(t * 1.2 + tx) * 6;
-    ctx.save(); ctx.translate(tx + panX * 0.65, ty); ctx.scale(sc, sc);
-    ctx.fillStyle = "#243038";
-    ctx.beginPath(); ctx.moveTo(-36, 0); ctx.quadraticCurveTo(-18, -160, -14, -300); ctx.lineTo(20, -300); ctx.quadraticCurveTo(26, -160, 44, 0); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = "#10161c"; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = "#1e303b";
-    [[-75,-290,88],[0,-335,112],[78,-285,92]].forEach(([px, py, pr]) => {
-      ctx.beginPath(); ctx.arc(px + sw * 0.4, py, pr, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = hexToRgba(light.rim, 0.38); ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(px + sw * 0.4, py, pr, -Math.PI * 0.8, -Math.PI * 0.2); ctx.stroke();
-    });
-    ctx.restore();
-  };
-  drawTree(95, 555, 1.0);
-  drawTree(1185, 565, 0.96);
+  // Fast-scrolling floor
+  ctx.fillStyle = "#2b2a29";
+  ctx.fillRect(0, 535, W, H - 535);
+  ctx.strokeStyle = "#17171a"; ctx.lineWidth = 3;
+  const floorScroll = (t * (speed * 1.25)) % 140;
+  for (let x = -140; x <= W + 140; x += 140) {
+    ctx.beginPath();
+    ctx.moveTo(x - floorScroll, 535);
+    ctx.lineTo(x - floorScroll - 75, H);
+    ctx.stroke();
+  }
 
-  // Crisp Earthy Ground & Moonlit Road (clearly visible, never black)
-  const gGrad = ctx.createLinearGradient(0, 515, 0, H);
-  gGrad.addColorStop(0, "#2f3c47");
-  gGrad.addColorStop(0.5, "#3b434a");
-  gGrad.addColorStop(1, "#2c3138");
-  ctx.fillStyle = gGrad;
-  ctx.fillRect(-100, 515, W + 200, H - 500);
+  // Crisp subtle anime action speed-lines near top/bottom edges
+  ctx.strokeStyle = isGhostView ? "rgba(255,140,150,0.22)" : "rgba(200,228,250,0.24)";
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 14; i++) {
+    const sy = (i < 7) ? (38 + i * 24) : (H - 180 + (i - 7) * 22);
+    const sx = W - ((t * 1450 + i * 213) % (W + 320));
+    const len = 120 + (i % 4) * 55;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + len, sy); ctx.stroke();
+  }
+}
 
-  ctx.fillStyle = "rgba(155, 168, 170, 0.28)";
+function drawVillageOrMarket(isDay, isMarket, t, flicker) {
+  drawSkyAndMoonOrSun(isDay, t, false);
+  ctx.fillStyle = isDay ? "#628268" : "#203342";
+  ctx.beginPath(); ctx.moveTo(0, 480);
+  for (let x = 0; x <= W; x += 80) ctx.lineTo(x, 405 + Math.sin(x * 0.012) * 26);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+  const houses = [
+    { x: 70, w: 230, h: 205, c: isDay ? "#d9c2a3" : "#444c59" },
+    { x: 330, w: 210, h: 175, c: isDay ? "#c9b39c" : "#3a4552" },
+    { x: 770, w: 235, h: 195, c: isDay ? "#d4bca0" : "#404a57" },
+    { x: 1030, w: 210, h: 215, c: isDay ? "#c7a98d" : "#37424f" },
+  ];
+  houses.forEach((b, i) => {
+    const by = 495 - b.h;
+    ctx.fillStyle = b.c; ctx.strokeStyle = "#1a1f26"; ctx.lineWidth = 3;
+    ctx.fillRect(b.x, by, b.w, b.h); ctx.strokeRect(b.x, by, b.w, b.h);
+    ctx.fillStyle = shadeHex(b.c, 0.80);
+    ctx.fillRect(b.x - 8, by - 16, b.w + 16, 16); ctx.strokeRect(b.x - 8, by - 16, b.w + 16, 16);
+    if (isMarket) {
+      ctx.fillStyle = i % 2 === 0 ? "#b84a39" : "#2e6b7a";
+      ctx.fillRect(b.x + 12, by + 76, b.w - 24, 24); ctx.strokeRect(b.x + 12, by + 76, b.w - 24, 24);
+    }
+    ctx.fillStyle = isDay ? "#594130" : (i === 1 ? `rgba(255,212,120,${0.65 + 0.25 * flicker})` : "#1b2430");
+    ctx.fillRect(b.x + 30, by + 40, 46, 52); ctx.strokeRect(b.x + 30, by + 40, 46, 52);
+    ctx.fillStyle = isDay ? "#4f3726" : "#221a16";
+    ctx.fillRect(b.x + b.w - 75, by + b.h - 95, 50, 95); ctx.strokeRect(b.x + b.w - 75, by + b.h - 95, 50, 95);
+  });
+
+  ctx.fillStyle = isDay ? "#9e8e78" : "#303942";
+  ctx.fillRect(0, 495, W, H - 495);
+  ctx.fillStyle = isDay ? "#bda98d" : "#404a54";
+  ctx.beginPath(); ctx.moveTo(490, 495); ctx.lineTo(760, 495); ctx.lineTo(1060, H); ctx.lineTo(220, H); ctx.closePath(); ctx.fill();
+
+  if (!isDay) {
+    ctx.strokeStyle = "#181e26"; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(730, 505); ctx.lineTo(730, 215); ctx.lineTo(680, 215); ctx.stroke();
+    const lg = ctx.createRadialGradient(680, 224, 6, 680, 320, 230);
+    lg.addColorStop(0, `rgba(255,218,130,${0.65 * flicker})`);
+    lg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(680, 290, 230, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff5cc"; ctx.beginPath(); ctx.arc(680, 222, 8, 0, Math.PI * 2); ctx.fill();
+  }
+  drawTree(55, 525, 0.85, isDay, t);
+  drawTree(1220, 535, 0.88, isDay, t);
+}
+
+function drawBhootBanglaExterior(t, flicker, isStorm) {
+  drawSkyAndMoonOrSun(false, t, isStorm);
+  ctx.fillStyle = "#1e2e3d";
+  ctx.beginPath(); ctx.moveTo(0, 515);
+  for (let x = 0; x <= W; x += 90) ctx.lineTo(x, 420 + Math.sin(x * 0.009) * 32);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+  const hx = 350, hy = 135;
+  ctx.fillStyle = "#3c4857"; ctx.strokeStyle = "#111720"; ctx.lineWidth = 3.2;
+  ctx.fillRect(hx, hy + 80, 580, 305); ctx.strokeRect(hx, hy + 80, 580, 305);
+  ctx.fillStyle = "#485669";
+  ctx.fillRect(hx + 34, hy + 20, 140, 62); ctx.strokeRect(hx + 34, hy + 20, 140, 62);
+  ctx.fillRect(hx + 406, hy + 20, 140, 62); ctx.strokeRect(hx + 406, hy + 20, 140, 62);
+  ctx.beginPath(); ctx.arc(hx + 290, hy + 80, 66, Math.PI, 0); ctx.fill(); ctx.stroke();
+
+  [78, 185, 355, 462].forEach((ox, idx) => {
+    ctx.fillStyle = idx === 2 ? `rgba(255,205,105,${0.62 + 0.30 * flicker})` : "#182230";
+    ctx.beginPath();
+    ctx.moveTo(hx + ox, hy + 202); ctx.lineTo(hx + ox, hy + 138);
+    ctx.quadraticCurveTo(hx + ox + 22, hy + 114, hx + ox + 44, hy + 138);
+    ctx.lineTo(hx + ox + 44, hy + 202); ctx.closePath(); ctx.fill(); ctx.stroke();
+  });
+
+  ctx.fillStyle = "#161d26";
   ctx.beginPath();
-  ctx.moveTo(160, H);
-  ctx.quadraticCurveTo(460, 585, 760 + panX * 0.4, 520);
-  ctx.lineTo(895 + panX * 0.4, 520);
-  ctx.quadraticCurveTo(680, 595, 585, H);
-  ctx.closePath(); ctx.fill();
+  ctx.moveTo(hx + 235, hy + 385); ctx.lineTo(hx + 235, hy + 250);
+  ctx.quadraticCurveTo(hx + 290, hy + 200, hx + 345, hy + 250);
+  ctx.lineTo(hx + 345, hy + 385); ctx.closePath(); ctx.fill(); ctx.stroke();
 
-  if (lightningFlash > 0.02) {
-    ctx.fillStyle = `rgba(225, 242, 255, ${lightningFlash * 0.48})`;
-    ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#141a22"; ctx.lineWidth = 4;
+  for (let x = 20; x < W; x += 38) {
+    if (x > 520 && x < 760) continue;
+    ctx.beginPath(); ctx.moveTo(x, 470); ctx.lineTo(x, 535); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.moveTo(0, 485); ctx.lineTo(520, 485); ctx.moveTo(760, 485); ctx.lineTo(W, 485); ctx.stroke();
+
+  ctx.fillStyle = "#2f3a45"; ctx.fillRect(0, 515, W, H - 515);
+  ctx.fillStyle = "#414c57";
+  ctx.beginPath(); ctx.moveTo(540, 515); ctx.lineTo(740, 515); ctx.lineTo(890, H); ctx.lineTo(390, H); ctx.closePath(); ctx.fill();
+
+  drawTree(95, 545, 0.98, false, t);
+  drawTree(1185, 550, 0.94, false, t);
+}
+
+function drawCourtyard(isDay, isStorm, t, flicker) {
+  drawSkyAndMoonOrSun(isDay, t, isStorm);
+  const wall = isDay ? "#cfc0a9" : "#4b525c";
+  ctx.fillStyle = wall; ctx.strokeStyle = "#191e24"; ctx.lineWidth = 3;
+  ctx.fillRect(0, 210, W, 310); ctx.strokeRect(0, 210, W, 310);
+  ctx.fillStyle = shadeHex(wall, 0.72);
+  ctx.fillRect(0, 185, W, 32); ctx.strokeRect(0, 185, W, 32);
+  [160, 460, 820, 1120].forEach(px => {
+    ctx.fillStyle = shadeHex(wall, 0.88);
+    ctx.fillRect(px, 217, 34, 303); ctx.strokeRect(px, 217, 34, 303);
+  });
+  ctx.fillStyle = isDay ? "#63412b" : "#3a291f";
+  ctx.fillRect(555, 270, 170, 250); ctx.strokeRect(555, 270, 170, 250);
+  ctx.fillStyle = isDay ? "#b5694e" : "#5e3e36";
+  ctx.fillRect(910, 455, 86, 65); ctx.strokeRect(910, 455, 86, 65);
+  ctx.fillStyle = isDay ? "#3c7a47" : "#224530";
+  ctx.beginPath(); ctx.arc(953, 442, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = isDay ? "#b8ad9e" : "#38414a";
+  ctx.fillRect(0, 520, W, H - 520);
+  ctx.strokeStyle = isDay ? "#8c8172" : "#252c33"; ctx.lineWidth = 2;
+  for (let x = 120; x < W; x += 180) {
+    ctx.beginPath(); ctx.moveTo(x, 520); ctx.lineTo(x + (x - 640) * 0.45, H); ctx.stroke();
+  }
+  if (!isDay) {
+    const g = ctx.createRadialGradient(640, 240, 10, 640, 380, 380);
+    g.addColorStop(0, `rgba(255,220,140,${0.38 * flicker})`);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
 }
 
-function drawEnvironment(env, stylePal, light, t, panX, flicker, lightningFlash, doorAjar) {
-  if (env === "granny_wooden_hallway" || env === "dark_corridor_interior" || env === "old_room_lantern") {
-    drawGrannyInterior(env, light, t, panX, flicker, doorAjar);
+function drawRoomInterior(kind, light, t, flicker, ghostActive) {
+  const isFlickerRoom = (kind === "light_flicker_room");
+  // Erratic bulb flicker while keeping crisp moonlight visibility floor (NEVER pitch black!)
+  const bulbPower = isFlickerRoom
+    ? ((Math.sin(t * 27.0) * Math.sin(t * 11.3) > 0.15) ? 1.0 : 0.35)
+    : flicker;
+
+  const wallCol =
+    kind === "hospital_or_office_corridor" ? "#566b6e" :
+    kind === "hostel_corridor_night" ? "#535863" :
+    kind === "storeroom_dark" ? "#473f38" :
+    kind === "dark_stairs_search" ? "#414957" : (light.wall || "#5c5045");
+
+  const floorCol =
+    kind === "hospital_or_office_corridor" ? "#3f4f52" : (light.floor || "#423429");
+
+  ctx.fillStyle = shadeHex(wallCol, 0.65); ctx.fillRect(0, 0, W, 118);
+  ctx.fillStyle = wallCol; ctx.fillRect(0, 115, W, 415);
+
+  ctx.fillStyle = shadeHex(wallCol, 0.92);
+  for (let x = 0; x < W; x += 52) ctx.fillRect(x, 115, 16, 415);
+
+  ctx.fillStyle = "#2b221c"; ctx.fillRect(0, 516, W, 20);
+  ctx.fillStyle = floorCol; ctx.fillRect(0, 535, W, H - 535);
+  ctx.strokeStyle = "#1b1612"; ctx.lineWidth = 2;
+  for (let i = -5; i <= 11; i++) {
+    ctx.beginPath(); ctx.moveTo(640 + i * 95, 535); ctx.lineTo(640 + i * 175, H); ctx.stroke();
+  }
+
+  if (kind === "dark_stairs_search") {
+    for (let s = 0; s < 9; s++) {
+      const sx = 640 + s * 62, sy = 535 - s * 36;
+      ctx.fillStyle = s % 2 === 0 ? "#4e392b" : "#423024";
+      ctx.strokeStyle = "#16110d"; ctx.lineWidth = 2.5;
+      ctx.fillRect(sx, sy, 680 - s * 62, 36); ctx.strokeRect(sx, sy, 680 - s * 62, 36);
+    }
+    ctx.strokeStyle = "#2b1d14"; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(640, 445); ctx.lineTo(1220, 130); ctx.stroke();
+  } else if (kind === "hospital_or_office_corridor" || kind === "hostel_corridor_night") {
+    [130, 420, 720, 1000].forEach((dx, idx) => {
+      ctx.fillStyle = kind === "hospital_or_office_corridor" ? "#3b5257" : "#5c402c";
+      ctx.strokeStyle = "#171c22"; ctx.lineWidth = 3;
+      ctx.fillRect(dx, 205, 155, 325); ctx.strokeRect(dx, 205, 155, 325);
+      ctx.fillStyle = idx === 2 && ghostActive ? "#8cbcd6" : "#263442";
+      ctx.fillRect(dx + 32, 235, 90, 95); ctx.strokeRect(dx + 32, 235, 90, 95);
+    });
+    ctx.fillStyle = `rgba(225,248,255,${0.75 + 0.25 * bulbPower})`;
+    ctx.fillRect(460, 74, 360, 14);
   } else {
-    drawCrispOutdoor(env, stylePal, light, t, panX, flicker, lightningFlash);
+    const dx = 820, dy = 190, dw = 170, dh = 340;
+    ctx.fillStyle = "#121821"; ctx.fillRect(dx, dy, dw, dh);
+    ctx.strokeStyle = "#241a13"; ctx.lineWidth = 8; ctx.strokeRect(dx - 3, dy - 3, dw + 6, dh + 4);
+    const ajar = ghostActive ? 34 : 0;
+    ctx.fillStyle = "#5c3f2c"; ctx.fillRect(dx + ajar, dy, dw - ajar, dh);
+    ctx.strokeStyle = "#1a120c"; ctx.lineWidth = 3; ctx.strokeRect(dx + ajar, dy, dw - ajar, dh);
+
+    ctx.fillStyle = "#273f5e"; ctx.fillRect(150, 185, 165, 215);
+    ctx.fillStyle = "#e8f3ff"; ctx.beginPath(); ctx.arc(265, 240, 20, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#241b15"; ctx.lineWidth = 7; ctx.strokeRect(150, 185, 165, 215);
+    ctx.beginPath(); ctx.moveTo(232, 185); ctx.lineTo(232, 400); ctx.moveTo(150, 292); ctx.lineTo(315, 292); ctx.stroke();
+
+    if (kind === "bedroom_interior_night") {
+      ctx.fillStyle = "#4d3423"; ctx.strokeStyle = "#19110b"; ctx.lineWidth = 3;
+      ctx.fillRect(390, 415, 300, 120); ctx.strokeRect(390, 415, 300, 120);
+      ctx.fillStyle = "#6c7f91"; ctx.fillRect(405, 430, 270, 62); ctx.strokeRect(405, 430, 270, 62);
+      ctx.fillStyle = "#e0e4e8"; ctx.fillRect(415, 400, 75, 32); ctx.strokeRect(415, 400, 75, 32);
+    } else if (kind === "storeroom_dark") {
+      ctx.fillStyle = "#4a3b2c"; ctx.strokeStyle = "#18120c"; ctx.lineWidth = 3;
+      ctx.fillRect(430, 410, 145, 122); ctx.strokeRect(430, 410, 145, 122);
+      ctx.fillStyle = "#3e4e59"; ctx.fillRect(595, 445, 150, 88); ctx.strokeRect(595, 445, 150, 88);
+    } else {
+      ctx.fillStyle = "#3c2b1e"; ctx.fillRect(485, 210, 118, 146);
+      ctx.fillStyle = "#6b635a"; ctx.fillRect(497, 222, 94, 122);
+      ctx.strokeStyle = "#1a120b"; ctx.lineWidth = 3; ctx.strokeRect(485, 210, 118, 146);
+    }
+  }
+
+  const bx = 595 + Math.sin(t * 1.5) * 4;
+  ctx.strokeStyle = "#14161c"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(595, 0); ctx.lineTo(bx, 115); ctx.stroke();
+  ctx.fillStyle = bulbPower > 0.5 ? "#fff4c2" : "#807a60";
+  ctx.beginPath(); ctx.arc(bx, 123, 8, 0, Math.PI * 2); ctx.fill();
+  const cone = ctx.createRadialGradient(bx, 130, 14, bx, 350, 460);
+  cone.addColorStop(0, `rgba(255,218,140,${0.36 * bulbPower})`);
+  cone.addColorStop(0.55, `rgba(255,218,140,${0.12 * bulbPower})`);
+  cone.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = cone; ctx.fillRect(0, 0, W, H);
+}
+
+function drawHighwayOrCar(kind, t, flicker) {
+  drawSkyAndMoonOrSun(false, t, false);
+  ctx.fillStyle = "#1c2b36"; ctx.fillRect(0, 390, W, 120);
+  ctx.fillStyle = "#293038"; ctx.fillRect(0, 480, W, H - 480);
+  ctx.fillStyle = "#38414a";
+  ctx.beginPath(); ctx.moveTo(560, 480); ctx.lineTo(720, 480); ctx.lineTo(1140, H); ctx.lineTo(140, H); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#d9c98c";
+  const dashShift = (t * 140) % 90;
+  for (let i = 0; i < 6; i++) {
+    const p = ((i * 90 + dashShift) % 540) / 540;
+    const y = 490 + p * p * 230;
+    ctx.fillRect(634 - p * 4, y, 8 + p * 8, 8 + p * 34);
+  }
+  if (kind === "dhaba_or_busstop_night") {
+    ctx.fillStyle = "#3d3630"; ctx.strokeStyle = "#15191f"; ctx.lineWidth = 3;
+    ctx.fillRect(790, 290, 390, 210); ctx.strokeRect(790, 290, 390, 210);
+    ctx.fillStyle = "#292d36"; ctx.fillRect(770, 268, 430, 26); ctx.strokeRect(770, 268, 430, 26);
+    const dg = ctx.createRadialGradient(980, 330, 8, 980, 390, 230);
+    dg.addColorStop(0, `rgba(255,214,120,${0.62 * flicker})`);
+    dg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(980, 380, 230, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff4c2"; ctx.beginPath(); ctx.arc(980, 315, 8, 0, Math.PI * 2); ctx.fill();
+  } else if (kind === "car_interior_night") {
+    const hl = ctx.createRadialGradient(640, 510, 30, 640, 490, 340);
+    hl.addColorStop(0, "rgba(255,245,195,0.28)");
+    hl.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = hl; ctx.fillRect(0, 320, W, 260);
+    ctx.fillStyle = "#1b2029"; ctx.strokeStyle = "#0b0e13"; ctx.lineWidth = 4;
+    ctx.fillRect(0, 560, W, 160);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(130, 0); ctx.lineTo(65, 560); ctx.lineTo(0, 560); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W - 130, 0); ctx.lineTo(W - 65, 560); ctx.lineTo(W, 560); ctx.closePath(); ctx.fill();
+    ctx.fillRect(0, 0, W, 42);
+    ctx.fillStyle = "#2b3340"; ctx.fillRect(565, 62, 150, 44); ctx.strokeRect(565, 62, 150, 44);
+    ctx.strokeStyle = "#12161d"; ctx.lineWidth = 14;
+    ctx.beginPath(); ctx.arc(360, 640, 95, Math.PI, 0); ctx.stroke();
+  }
+}
+
+function drawRailwayOrTrain(kind, t, flicker) {
+  if (kind === "train_compartment_night") {
+    ctx.fillStyle = "#485663"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#182638"; ctx.fillRect(420, 145, 440, 265);
+    ctx.strokeStyle = "#1a2029"; ctx.lineWidth = 8; ctx.strokeRect(420, 145, 440, 265);
+    ctx.save(); ctx.beginPath(); ctx.rect(424, 149, 432, 257); ctx.clip();
+    const shift = (t * 280) % 240;
+    ctx.fillStyle = "#101a26";
+    for (let x = 400 - shift; x < 920; x += 240) {
+      ctx.fillRect(x, 150, 14, 260);
+      ctx.beginPath(); ctx.arc(x + 110, 355, 65, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    ctx.strokeStyle = "#2e3945"; ctx.lineWidth = 4;
+    for (let y = 195; y <= 355; y += 40) {
+      ctx.beginPath(); ctx.moveTo(420, y); ctx.lineTo(860, y); ctx.stroke();
+    }
+    ctx.fillStyle = "#2b4d6e"; ctx.strokeStyle = "#141d26"; ctx.lineWidth = 3;
+    ctx.fillRect(0, 465, 360, 58); ctx.strokeRect(0, 465, 360, 58);
+    ctx.fillRect(920, 465, 360, 58); ctx.strokeRect(920, 465, 360, 58);
+    ctx.fillRect(0, 230, 320, 38); ctx.strokeRect(0, 230, 320, 38);
+    ctx.fillRect(960, 230, 320, 38); ctx.strokeRect(960, 230, 320, 38);
+    const cg = ctx.createRadialGradient(640, 60, 12, 640, 290, 460);
+    cg.addColorStop(0, `rgba(255,224,155,${0.32 * flicker})`);
+    cg.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = cg; ctx.fillRect(0, 0, W, H);
+  } else {
+    drawSkyAndMoonOrSun(false, t, false);
+    ctx.fillStyle = "#28323c"; ctx.fillRect(0, 495, W, H - 495);
+    ctx.strokeStyle = "#6c7c8c"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, 575); ctx.lineTo(W, 575); ctx.moveTo(0, 625); ctx.lineTo(W, 625); ctx.stroke();
+    if (kind === "railway_station_night") {
+      ctx.fillStyle = "#3c4854"; ctx.strokeStyle = "#141a22"; ctx.lineWidth = 3;
+      ctx.fillRect(80, 225, 920, 28); ctx.strokeRect(80, 225, 920, 28);
+      [170, 460, 750, 950].forEach(px => ctx.fillRect(px, 253, 18, 245));
+      ctx.fillStyle = "#d9b44a"; ctx.fillRect(495, 290, 220, 52); ctx.strokeRect(495, 290, 220, 52);
+      const lg = ctx.createRadialGradient(605, 265, 8, 605, 350, 240);
+      lg.addColorStop(0, `rgba(255,225,140,${0.62 * flicker})`);
+      lg.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(605, 340, 240, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
+function drawForestOrTemple(kind, t) {
+  const isTempleDay = (kind === "old_temple_or_ghat");
+  drawSkyAndMoonOrSun(isTempleDay, t, false);
+  if (isTempleDay) {
+    ctx.fillStyle = "#5c8aa6"; ctx.fillRect(0, 430, W, 110);
+    ctx.fillStyle = "#c9b598"; ctx.strokeStyle = "#2b231b"; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(820, 430); ctx.lineTo(860, 220); ctx.lineTo(940, 155); ctx.lineTo(1020, 220); ctx.lineTo(1060, 430);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    for (let s = 0; s < 5; s++) {
+      ctx.fillStyle = s % 2 === 0 ? "#bfa98e" : "#ad977c";
+      ctx.fillRect(0, 515 + s * 42, W, 42); ctx.strokeRect(0, 515 + s * 42, W, 42);
+    }
+    drawTree(120, 520, 0.9, true, t);
+  } else {
+    ctx.fillStyle = "#1b2b36"; ctx.fillRect(0, 395, W, 130);
+    ctx.fillStyle = "#2b383e"; ctx.fillRect(0, 510, W, H - 510);
+    ctx.fillStyle = "#3f4c52";
+    ctx.beginPath(); ctx.moveTo(560, 510); ctx.lineTo(720, 510); ctx.lineTo(940, H); ctx.lineTo(340, H); ctx.closePath(); ctx.fill();
+    drawTree(120, 540, 1.05, false, t);
+    drawTree(340, 520, 0.80, false, t);
+    drawTree(950, 525, 0.82, false, t);
+    drawTree(1165, 545, 1.05, false, t);
+  }
+}
+
+function drawClueTableCloseup(t, flicker) {
+  ctx.fillStyle = "#2e241d"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#1c1510"; ctx.lineWidth = 3;
+  for (let y = 90; y < H; y += 110) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  }
+  const sp = ctx.createRadialGradient(640, 360, 25, 640, 360, 420);
+  sp.addColorStop(0, `rgba(255,222,145,${0.48 * flicker})`);
+  sp.addColorStop(0.6, `rgba(255,200,110,${0.14 * flicker})`);
+  sp.addColorStop(1, "rgba(0,0,0,0.45)");
+  ctx.fillStyle = sp; ctx.fillRect(0, 0, W, H);
+
+  ctx.save(); ctx.translate(640, 370); ctx.rotate(-0.04);
+  ctx.fillStyle = "#e6d7b5"; ctx.strokeStyle = "#2b2116"; ctx.lineWidth = 4;
+  ctx.fillRect(-230, -165, 460, 330); ctx.strokeRect(-230, -165, 460, 330);
+  ctx.strokeStyle = "#4d3e30"; ctx.lineWidth = 3;
+  for (let ly = -110; ly <= 115; ly += 32) {
+    ctx.beginPath(); ctx.moveTo(-185, ly); ctx.lineTo(175 - ((ly + 110) % 64), ly); ctx.stroke();
+  }
+  ctx.strokeStyle = "#b82a2a"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.ellipse(45, -18, 72, 26, -0.06, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+
+  const wx = 980, wy = 435;
+  ctx.fillStyle = "#c99b44"; ctx.strokeStyle = "#1c150c"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(wx, wy, 74, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#f2ebd9"; ctx.beginPath(); ctx.arc(wx, wy, 60, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = "#1c150c"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx - 22, wy - 30); ctx.moveTo(wx, wy); ctx.lineTo(wx + 32, wy - 12); ctx.stroke();
+}
+
+function drawBeatBackground(beat, light, t, flicker, ghostActive) {
+  switch (beat) {
+    case "hero_running_panting":
+    case "hero_running_lookback":
+      drawFastChaseBackground(t, flicker, false); break;
+    case "ghost_chasing_pursuit":
+      drawFastChaseBackground(t, flicker, true); break;
+    case "ghost_flash_01s":
+      ctx.fillStyle = "#1c0e14"; ctx.fillRect(0, 0, W, H); break;
+    case "village_day_street":
+    case "daylight_twist_ending":
+      drawVillageOrMarket(true, false, t, flicker); break;
+    case "market_or_street_day":
+      drawVillageOrMarket(true, true, t, flicker); break;
+    case "village_road_night":
+      drawVillageOrMarket(false, false, t, flicker); break;
+    case "bangla_exterior_night":
+      drawBhootBanglaExterior(t, flicker, false); break;
+    case "rainy_storm_night":
+      drawBhootBanglaExterior(t, flicker, true); break;
+    case "courtyard_day":
+      drawCourtyard(true, false, t, flicker); break;
+    case "courtyard_night":
+    case "terrace_night":
+      drawCourtyard(false, false, t, flicker); break;
+    case "highway_night_road":
+    case "dhaba_or_busstop_night":
+    case "car_interior_night":
+      drawHighwayOrCar(beat, t, flicker); break;
+    case "railway_station_night":
+    case "train_compartment_night":
+    case "foggy_tracks_night":
+      drawRailwayOrTrain(beat, t, flicker); break;
+    case "forest_path_night":
+    case "old_temple_or_ghat":
+      drawForestOrTemple(beat, t); break;
+    case "clue_object_closeup":
+      drawClueTableCloseup(t, flicker); break;
+    default:
+      drawRoomInterior(beat, light, t, flicker, ghostActive); break;
   }
 }
 
 // ============================================================================
-// 3. SIGNATURE CHANNEL-IDENTITY 2D ANIME/WEBTOON CHARACTER (CRISP & EXPRESSIVE)
+// 2. ORIGINAL 2D CHARACTER RIG (WITH RUNNING, HEAVY PANTING & LOOK-BACK!)
 // ============================================================================
-function drawSignatureCharacter(dna, x, y, scale, t, action, isSpeaking, mouthAmt, fearLevel, flicker, facingRight) {
+function drawOriginalCharacter(dna, x, y, scale, t, opts) {
+  const {
+    isWalking = false,
+    isRunning = false,
+    isPanting = false,
+    lookBack = false,
+    isSpeaking = false,
+    mouthAmt = 0,
+    fearLevel = 5,
+    holdTorch = false,
+    flicker = 1,
+    facingRight = true,
+    isElder = false,
+  } = opts;
+
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(facingRight ? scale : -scale, scale);
 
-  const isWalking = (action === "walking_cautiously" || action === "running_away");
-  const wSpd = action === "running_away" ? 10.0 : 4.6;
-  const stride = isWalking ? Math.sin(t * wSpd) : 0;
-  const bob = isWalking ? Math.abs(Math.cos(t * wSpd)) * -7 : Math.sin(t * 2.2) * 2.4;
-  const breath = Math.sin(t * (fearLevel >= 6 ? 4.4 : 2.3)) * 2.5;
-  const tremble = (fearLevel >= 7 || action === "freezing_in_fear") ? Math.sin(t * 30) * 1.5 : 0;
+  const runSpd = isRunning ? 11.5 : (isWalking ? 4.5 : 0);
+  const stride = runSpd > 0 ? Math.sin(t * runSpd) : 0;
+  const bob = isRunning
+    ? Math.abs(Math.cos(t * runSpd)) * -14
+    : (isWalking ? Math.abs(Math.cos(t * runSpd)) * -5 : Math.sin(t * 2.0) * 1.8);
+  const heaveFreq = isPanting ? 7.2 : (fearLevel >= 7 ? 4.2 : 2.1);
+  const breath = Math.sin(t * heaveFreq) * (isPanting ? 4.2 : 2.0);
+  const tremble = fearLevel >= 8 ? Math.sin(t * 28) * 1.1 : 0;
+
+  if (isRunning) {
+    // Forward athletic sprint lean!
+    ctx.rotate(0.11 + Math.sin(t * runSpd) * 0.025);
+  }
 
   const skin = dna.skin_hex || "#d9a37c";
   const skinShadow = shadeHex(skin, 0.80);
-  const shirt = dna.shirt_hex || "#3d5e73";
+  const shirt = dna.shirt_hex || "#36556e";
   const shirtShadow = shadeHex(shirt, 0.74);
-  const jacket = dna.scarf_or_jacket_hex || "#7a463b";
-  const pants = dna.pants_hex || "#28303d";
-  const hair = dna.hair_hex || "#181a24";
-  const ink = "#0e121a";
+  const accent = dna.scarf_or_jacket_hex || "#7d453a";
+  const pants = dna.pants_hex || "#262d38";
+  const hair = isElder ? "#b8bec4" : (dna.hair_hex || "#171921");
+  const ink = "#0e1218";
 
-  // Crisp ground shadow
-  ctx.fillStyle = "rgba(8,10,16,0.42)";
-  ctx.beginPath(); ctx.ellipse(0, 8, 44, 11, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(8,10,16,0.36)";
+  ctx.beginPath(); ctx.ellipse(0, 8, 42, 10, 0, 0, Math.PI * 2); ctx.fill();
 
-  // Articulated Legs with Crisp Ink Outline
-  const drawLeg = (lx, footX) => {
-    ctx.strokeStyle = ink; ctx.lineWidth = 27; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(lx, -88 + bob); ctx.lineTo(footX, -4); ctx.stroke();
-    ctx.strokeStyle = pants; ctx.lineWidth = 21;
-    ctx.beginPath(); ctx.moveTo(lx, -88 + bob); ctx.lineTo(footX, -4); ctx.stroke();
-    // Shoe
-    ctx.fillStyle = "#1b1e26";
-    ctx.beginPath(); ctx.ellipse(footX + 7, 1, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
+  const strideAmp = isRunning ? 42 : 20;
+  const drawLeg = (lx, footX, liftY) => {
+    ctx.strokeStyle = ink; ctx.lineWidth = 26; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(lx, -88 + bob); ctx.lineTo(footX, -4 - liftY); ctx.stroke();
+    ctx.strokeStyle = pants; ctx.lineWidth = 20;
+    ctx.beginPath(); ctx.moveTo(lx, -88 + bob); ctx.lineTo(footX, -4 - liftY); ctx.stroke();
+    ctx.fillStyle = "#1c2028";
+    ctx.beginPath(); ctx.ellipse(footX + 6, 1 - liftY, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
   };
-  drawLeg(-9, -14 - stride * 24);
-  drawLeg(11, 14 + stride * 24);
+  drawLeg(-9, -12 - stride * strideAmp, isRunning ? Math.max(0, -stride * 22) : 0);
+  drawLeg(11, 13 + stride * strideAmp, isRunning ? Math.max(0, stride * 22) : 0);
 
-  // Cel-Shaded Torso (Signature Jacket + Shirt Collar)
-  ctx.fillStyle = shirt;
-  ctx.strokeStyle = ink; ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.roundRect(-30 + tremble, -192 + bob - breath * 0.4, 60, 112, 16);
-  ctx.fill();
-  // Cel shadow side of torso
+  // Torso (heaves noticeably when panting!)
+  ctx.fillStyle = shirt; ctx.strokeStyle = ink; ctx.lineWidth = 3.0;
+  ctx.beginPath(); ctx.roundRect(-30 + tremble, -194 + bob - breath * 0.7, 60, 114 + breath * 0.4, 15); ctx.fill();
   ctx.fillStyle = shirtShadow;
-  ctx.beginPath();
-  ctx.roundRect(-30 + tremble, -192 + bob - breath * 0.4, 24, 112, [16, 0, 0, 16]);
-  ctx.fill();
-  ctx.strokeStyle = ink; ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.roundRect(-30 + tremble, -192 + bob - breath * 0.4, 60, 112, 16);
-  ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(-30 + tremble, -194 + bob - breath * 0.7, 22, 114 + breath * 0.4, [15, 0, 0, 15]); ctx.fill();
+  ctx.strokeStyle = ink; ctx.lineWidth = 3.0;
+  ctx.beginPath(); ctx.roundRect(-30 + tremble, -194 + bob - breath * 0.7, 60, 114 + breath * 0.4, 15); ctx.stroke();
 
-  // Signature Channel Scarf / Open Jacket Trim (gives memorable visual brand identity!)
-  ctx.fillStyle = jacket;
-  ctx.beginPath();
-  ctx.roundRect(-28 + tremble, -194 + bob, 56, 24, 10);
-  ctx.fill(); ctx.stroke();
-  // Hanging scarf tail fluttering gently
-  const scarfFlow = Math.sin(t * 2.8) * 6;
-  ctx.beginPath();
-  ctx.moveTo(-18 + tremble, -172 + bob);
-  ctx.quadraticCurveTo(-30 + scarfFlow, -140 + bob, -22 + scarfFlow * 1.2, -116 + bob);
-  ctx.lineTo(-8 + scarfFlow * 1.2, -116 + bob);
-  ctx.quadraticCurveTo(-14 + scarfFlow, -140 + bob, -4 + tremble, -172 + bob);
-  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = accent;
+  ctx.beginPath(); ctx.roundRect(-29 + tremble, -195 + bob - breath * 0.6, 58, 22, 9); ctx.fill(); ctx.stroke();
 
-  // Back Arm
-  ctx.strokeStyle = ink; ctx.lineWidth = 20; ctx.lineCap = "round";
-  ctx.beginPath(); ctx.moveTo(-24, -170 + bob); ctx.lineTo(-36 - stride * 16, -112 + bob); ctx.stroke();
-  ctx.strokeStyle = shirtShadow; ctx.lineWidth = 14;
-  ctx.beginPath(); ctx.moveTo(-24, -170 + bob); ctx.lineTo(-36 - stride * 16, -112 + bob); ctx.stroke();
+  // Back arm pumps hard while running
+  const backArmX = isRunning ? (-20 - stride * 34) : (-32 - stride * 12);
+  const backArmY = isRunning ? (-124 + bob - stride * 14) : (-108 + bob);
+  ctx.strokeStyle = ink; ctx.lineWidth = 19; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-24, -170 + bob); ctx.lineTo(backArmX, backArmY); ctx.stroke();
+  ctx.strokeStyle = shirtShadow; ctx.lineWidth = 13;
+  ctx.beginPath(); ctx.moveTo(-24, -170 + bob); ctx.lineTo(backArmX, backArmY); ctx.stroke();
 
-  // ==================== EXPRESSIVE SIGNATURE ANIME/WEBTOON HEAD ====================
-  const headRot = action === "looking_back_shocked" ? -0.15 : Math.sin(t * 1.4) * 0.035;
+  // ==================== EXPRESSIVE HEAD (PANTING + LOOK-BACK!) ====================
   ctx.save();
-  ctx.translate(tremble, -224 + bob);
-  ctx.rotate(headRot);
+  ctx.translate(tremble, -226 + bob - breath * 0.5);
+  ctx.rotate(lookBack ? -0.16 : (isRunning ? -0.06 : Math.sin(t * 1.2) * 0.025));
+  if (lookBack) {
+    // Flip head glance backward over shoulder while body sprints forward!
+    ctx.scale(-1, 1);
+  }
 
-  // Neck + neck shadow
-  ctx.fillStyle = skinShadow;
-  ctx.strokeStyle = ink; ctx.lineWidth = 2.6;
-  ctx.fillRect(-10, 14, 20, 22);
-  ctx.strokeRect(-10, 14, 20, 22);
+  ctx.fillStyle = skinShadow; ctx.strokeStyle = ink; ctx.lineWidth = 2.4;
+  ctx.fillRect(-10, 14, 20, 22); ctx.strokeRect(-10, 14, 20, 22);
 
-  // Back hair silhouette (longer if female)
-  ctx.fillStyle = hair;
   if (dna.gender === "female") {
+    ctx.fillStyle = hair;
     ctx.beginPath();
-    ctx.moveTo(-30, -14); ctx.quadraticCurveTo(-40, 20, -28, 52);
-    ctx.lineTo(14, 48); ctx.quadraticCurveTo(26, 20, 26, -14);
+    ctx.moveTo(-30, -14); ctx.quadraticCurveTo(-44 - (isRunning ? 14 : 0), 18, -32 - (isRunning ? 16 : 0), 50);
+    ctx.lineTo(14, 48); ctx.quadraticCurveTo(24, 20, 24, -14);
     ctx.closePath(); ctx.fill(); ctx.stroke();
   }
 
-  // Structured Jawline & Crisp Cel-Shaded Face
   ctx.fillStyle = skin;
   ctx.beginPath();
-  ctx.moveTo(-26, -14);
-  ctx.quadraticCurveTo(-28, 16, -4, 30);
-  ctx.quadraticCurveTo(18, 28, 28, 8);
-  ctx.quadraticCurveTo(30, -16, 22, -28);
-  ctx.quadraticCurveTo(0, -38, -26, -14);
-  ctx.closePath();
-  ctx.fill();
-  // Cheek cel-shading (gives crisp 2D illustrated depth)
+  ctx.moveTo(-26, -14); ctx.quadraticCurveTo(-28, 16, -4, 30);
+  ctx.quadraticCurveTo(18, 28, 28, 8); ctx.quadraticCurveTo(30, -16, 22, -28);
+  ctx.quadraticCurveTo(0, -38, -26, -14); ctx.closePath(); ctx.fill();
+
   ctx.fillStyle = skinShadow;
   ctx.beginPath();
-  ctx.moveTo(-26, -12);
-  ctx.quadraticCurveTo(-27, 16, -4, 29);
-  ctx.quadraticCurveTo(-12, 10, -12, -14);
-  ctx.closePath(); ctx.fill();
+  ctx.moveTo(-26, -12); ctx.quadraticCurveTo(-27, 16, -4, 29);
+  ctx.quadraticCurveTo(-12, 10, -12, -14); ctx.closePath(); ctx.fill();
 
-  // Warm crisp face light from lantern/lamp
-  const fGlow = ctx.createRadialGradient(22, 4, 2, 10, 0, 36);
-  fGlow.addColorStop(0, hexToRgba(dna.prop_glow_hex || "#ffd06b", 0.30 * (0.85 + flicker * 0.15)));
-  fGlow.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = fGlow;
-  ctx.fill();
-
-  // Crisp face outline
-  ctx.strokeStyle = ink; ctx.lineWidth = 2.8;
+  ctx.strokeStyle = ink; ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.moveTo(-26, -14);
-  ctx.quadraticCurveTo(-28, 16, -4, 30);
-  ctx.quadraticCurveTo(18, 28, 28, 8);
-  ctx.quadraticCurveTo(30, -16, 22, -28);
-  ctx.quadraticCurveTo(0, -38, -26, -14);
-  ctx.closePath(); ctx.stroke();
+  ctx.moveTo(-26, -14); ctx.quadraticCurveTo(-28, 16, -4, 30);
+  ctx.quadraticCurveTo(18, 28, 28, 8); ctx.quadraticCurveTo(30, -16, 22, -28);
+  ctx.quadraticCurveTo(0, -38, -26, -14); ctx.closePath(); ctx.stroke();
 
-  // Ear
   ctx.fillStyle = skin;
   ctx.beginPath(); ctx.ellipse(-25, 2, 6, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-  // Stylized Layered Hair + Crisp Gloss Rim Highlight
   ctx.fillStyle = hair;
   ctx.beginPath();
-  ctx.moveTo(-29, -8);
-  ctx.quadraticCurveTo(-34, -36, 0, -40);
+  ctx.moveTo(-29, -8); ctx.quadraticCurveTo(-34, -36, 0, -40);
   ctx.quadraticCurveTo(34, -36, 29, -12);
-  // Stylized bangs sweeping across forehead
   ctx.lineTo(18, -22); ctx.lineTo(12, -11); ctx.lineTo(2, -23);
-  ctx.lineTo(-8, -10); ctx.lineTo(-17, -21);
-  ctx.closePath();
+  ctx.lineTo(-8, -10); ctx.lineTo(-17, -21); ctx.closePath();
   ctx.fill(); ctx.stroke();
-  // Hair rim highlight
-  ctx.strokeStyle = "rgba(160, 200, 240, 0.45)";
-  ctx.lineWidth = 2.2;
-  ctx.beginPath(); ctx.arc(0, -24, 23, -Math.PI * 0.82, -Math.PI * 0.18); ctx.stroke();
 
-  // EXPRESSIVE ANIME EYES (Pupils shrink in terror! Eyelids blink naturally!)
-  const blink = (Math.sin(t * 0.95) > 0.965);
-  const scaredWide = fearLevel >= 6;
-  const eyeH = blink ? 1.2 : (scaredWide ? 7.4 : 5.4);
-  const pupilR = fearLevel >= 8 ? 1.7 : (fearLevel >= 6 ? 2.2 : 3.0); // Shrunk pupils = real horror emotion!
+  const blink = !isPanting && (Math.sin(t * 0.92) > 0.965);
+  const scaredWide = fearLevel >= 7 || isPanting || lookBack;
+  const eyeH = blink ? 1.2 : (scaredWide ? 7.6 : 5.4);
+  const pupilR = (fearLevel >= 8 || isPanting) ? 1.6 : (fearLevel >= 7 ? 2.2 : 3.0);
 
   const drawEye = (ex, ew) => {
-    ctx.fillStyle = "#f7f9fc";
+    ctx.fillStyle = "#f8fafc";
     ctx.beginPath(); ctx.ellipse(ex, -4, ew, eyeH, 0, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = ink; ctx.lineWidth = 2.0; ctx.stroke();
     if (!blink) {
-      // Iris + shrunk horror pupil + crisp specular eye-catchlight
       ctx.fillStyle = "#2b2019";
-      ctx.beginPath(); ctx.arc(ex + 1.2, -4, pupilR + 0.9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(ex + 1.1, -4, pupilR + 0.8, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#090a0f";
-      ctx.beginPath(); ctx.arc(ex + 1.2, -4, pupilR, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(ex + 1.1, -4, pupilR, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#ffffff";
-      ctx.beginPath(); ctx.arc(ex + 2.4, -6, 1.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(ex + 2.2, -5.8, 1.3, 0, Math.PI * 2); ctx.fill();
     }
   };
   drawEye(3, 6.2);
   drawEye(18, 5.4);
 
-  // Expressive Raised/Furrowed Fear Eyebrows
-  ctx.strokeStyle = hair; ctx.lineWidth = 2.8; ctx.lineCap = "round";
+  if (isElder) {
+    ctx.strokeStyle = "#242830"; ctx.lineWidth = 1.9;
+    ctx.beginPath(); ctx.arc(3, -4, 7.6, 0, Math.PI * 2); ctx.arc(18, -4, 6.8, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.strokeStyle = hair; ctx.lineWidth = 2.7; ctx.lineCap = "round";
+  ctx.beginPath();
   if (scaredWide) {
-    ctx.beginPath();
-    ctx.moveTo(-4, -13); ctx.quadraticCurveTo(3, -19, 9, -15);
-    ctx.moveTo(13, -15); ctx.quadraticCurveTo(19, -19, 24, -13);
-    ctx.stroke();
+    ctx.moveTo(-4, -13); ctx.quadraticCurveTo(3, -20, 9, -15);
+    ctx.moveTo(13, -15); ctx.quadraticCurveTo(19, -20, 24, -13);
   } else {
-    ctx.beginPath();
     ctx.moveTo(-4, -14); ctx.lineTo(9, -15);
     ctx.moveTo(13, -15); ctx.lineTo(24, -14);
-    ctx.stroke();
   }
+  ctx.stroke();
 
-  // Nose shadow
-  ctx.strokeStyle = skinShadow; ctx.lineWidth = 2.0;
-  ctx.beginPath(); ctx.moveTo(12, -1); ctx.lineTo(15, 6); ctx.lineTo(11, 7); ctx.stroke();
-
-  // Animated Fear Sweat Drop on Temple when scared!
-  if (fearLevel >= 6) {
-    const swY = -12 + ((t * 14) % 24);
-    ctx.fillStyle = "rgba(180, 232, 255, 0.85)";
-    ctx.strokeStyle = "#3a6985"; ctx.lineWidth = 1.2;
+  // Sweat drops when terrified or running!
+  if (fearLevel >= 7 || isPanting) {
+    const swY = -12 + ((t * 18) % 26);
+    ctx.fillStyle = "rgba(185,236,255,0.9)";
     ctx.beginPath();
-    ctx.moveTo(-14, swY - 6);
-    ctx.quadraticCurveTo(-18, swY + 2, -14, swY + 4);
-    ctx.quadraticCurveTo(-10, swY + 2, -14, swY - 6);
-    ctx.fill(); ctx.stroke();
+    ctx.moveTo(-14, swY - 5); ctx.quadraticCurveTo(-18, swY + 2, -14, swY + 4);
+    ctx.quadraticCurveTo(-10, swY + 2, -14, swY - 5); ctx.fill();
   }
 
-  // REAL AUDIO-DRIVEN LIP-SYNC MOUTH (Gasps open in terror too!)
-  const mOpen = isSpeaking ? (2.5 + mouthAmt * 10.5) : (fearLevel >= 8 ? 5.2 : 1.4);
-  const mW = isSpeaking ? (6.2 + mouthAmt * 2.5) : (fearLevel >= 8 ? 5.8 : 5.5);
-  ctx.fillStyle = (isSpeaking || fearLevel >= 8) ? "#4a191c" : "#784438";
-  ctx.strokeStyle = ink; ctx.lineWidth = 1.8;
+  // Panting open mouth + visible breath puff while running!
+  const pantOpen = isPanting ? (4.2 + Math.abs(Math.sin(t * 7.2)) * 5.6) : 0;
+  const mOpen = isSpeaking ? Math.max(pantOpen, 2.4 + mouthAmt * 10.0) : (isPanting ? pantOpen : (fearLevel >= 8 ? 4.8 : 1.4));
+  const mW = isSpeaking ? (6.0 + mouthAmt * 2.4) : (isPanting ? 6.4 : 5.4);
+  ctx.fillStyle = (isSpeaking || isPanting || fearLevel >= 8) ? "#4a191c" : "#784438";
+  ctx.strokeStyle = ink; ctx.lineWidth = 1.7;
   ctx.beginPath(); ctx.ellipse(10, 15, mW, mOpen, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  if (mOpen > 4.5) {
-    // Upper teeth glint for expressive horror realism
-    ctx.fillStyle = "#f2eee6";
-    ctx.fillRect(10 - mW * 0.55, 15 - mOpen * 0.72, mW * 1.1, 2.5);
-  }
 
+  if (isPanting) {
+    // Visible rhythmic cold-night panting breath cloud!
+    const puffPhase = (t * 2.3) % 1.0;
+    if (puffPhase < 0.65) {
+      const pa = (1.0 - puffPhase / 0.65) * 0.48;
+      ctx.fillStyle = `rgba(225,240,255,${pa})`;
+      ctx.beginPath();
+      ctx.arc(22 + puffPhase * 28, 14 - puffPhase * 8, 5 + puffPhase * 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.restore();
 
-  // Front Arm + Crisp Lantern / Flashlight Prop
-  const sweep = (action === "standing_sweeping_light" || action === "investigating_clue")
-    ? Math.sin(t * 2.1) * 18 : Math.sin(t * 2.5) * 5;
-  const handX = 48 + sweep * 0.4;
-  const handY = -132 + bob + sweep * 0.45;
+  // Front arm: pumps dynamically while running, holds torch ONLY if holdTorch == true!
+  if (holdTorch) {
+    const sweep = Math.sin(t * 2.0) * 14;
+    const hx = 48 + sweep * 0.35, hy = -134 + bob + sweep * 0.4;
+    ctx.strokeStyle = ink; ctx.lineWidth = 19; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(22, -168 + bob); ctx.quadraticCurveTo(36, -144 + bob, hx, hy); ctx.stroke();
+    ctx.strokeStyle = shirt; ctx.lineWidth = 13;
+    ctx.beginPath(); ctx.moveTo(22, -168 + bob); ctx.quadraticCurveTo(36, -144 + bob, hx, hy); ctx.stroke();
+    ctx.fillStyle = skin; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(hx, hy, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-  ctx.strokeStyle = ink; ctx.lineWidth = 20; ctx.lineCap = "round";
-  ctx.beginPath(); ctx.moveTo(22, -168 + bob); ctx.quadraticCurveTo(38, -142 + bob, handX, handY); ctx.stroke();
-  ctx.strokeStyle = shirt; ctx.lineWidth = 14;
-  ctx.beginPath(); ctx.moveTo(22, -168 + bob); ctx.quadraticCurveTo(38, -142 + bob, handX, handY); ctx.stroke();
-
-  // Hand
-  ctx.fillStyle = skin; ctx.strokeStyle = ink; ctx.lineWidth = 2.2;
-  ctx.beginPath(); ctx.arc(handX, handY, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-  const glowCol = dna.prop_glow_hex || "#ffd06b";
-  const flk = 0.86 + 0.14 * Math.sin(t * 16.5) * flicker;
-
-  if (dna.prop_type === "flashlight") {
-    ctx.fillStyle = "#3a4554"; ctx.strokeStyle = ink; ctx.lineWidth = 2.2;
-    ctx.fillRect(handX - 3, handY - 6, 26, 12); ctx.strokeRect(handX - 3, handY - 6, 26, 12);
-    const cone = ctx.createRadialGradient(handX + 24, handY, 6, handX + 270, handY + sweep * 2, 340);
-    cone.addColorStop(0, hexToRgba(glowCol, 0.36 * flk));
-    cone.addColorStop(0.55, hexToRgba(glowCol, 0.12 * flk));
+    ctx.fillStyle = "#36404d"; ctx.fillRect(hx - 2, hy - 5, 24, 10); ctx.strokeRect(hx - 2, hy - 5, 24, 10);
+    const cone = ctx.createRadialGradient(hx + 24, hy, 6, hx + 260, hy + sweep * 2, 330);
+    cone.addColorStop(0, `rgba(255,228,150,${0.36 * flicker})`);
+    cone.addColorStop(0.55, `rgba(255,228,150,${0.12 * flicker})`);
     cone.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = cone;
     ctx.beginPath();
-    ctx.moveTo(handX + 22, handY - 5);
-    ctx.lineTo(handX + 470, handY - 125 + sweep * 2.2);
-    ctx.lineTo(handX + 470, handY + 135 + sweep * 2.2);
-    ctx.lineTo(handX + 22, handY + 5);
+    ctx.moveTo(hx + 22, hy - 5); ctx.lineTo(hx + 460, hy - 120 + sweep * 2);
+    ctx.lineTo(hx + 460, hy + 130 + sweep * 2); ctx.lineTo(hx + 22, hy + 5);
     ctx.closePath(); ctx.fill();
   } else {
-    const lx = handX + 2, ly = handY + 34;
-    const rad = ctx.createRadialGradient(lx, ly, 6, lx, ly, 210);
-    rad.addColorStop(0, hexToRgba(glowCol, 0.62 * flk));
-    rad.addColorStop(0.35, hexToRgba(glowCol, 0.20 * flk));
-    rad.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = rad;
-    ctx.beginPath(); ctx.arc(lx, ly, 210, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#5e4926"; ctx.strokeStyle = ink; ctx.lineWidth = 2.5;
-    ctx.fillRect(lx - 11, ly - 17, 22, 32); ctx.strokeRect(lx - 11, ly - 17, 22, 32);
-    ctx.fillStyle = "#fff5c2";
-    ctx.beginPath(); ctx.ellipse(lx, ly, 6, 10 * flk, 0, 0, Math.PI * 2); ctx.fill();
+    const hx = isRunning ? (32 + stride * 34) : (28 + stride * 12 + (isSpeaking ? 12 : 0));
+    const hy = isRunning ? (-126 + bob + stride * 14) : (-106 + bob + (isSpeaking ? Math.sin(t * 6.0) * 8 : 0));
+    ctx.strokeStyle = ink; ctx.lineWidth = 19; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(22, -168 + bob); ctx.quadraticCurveTo(36, -138 + bob, hx, hy); ctx.stroke();
+    ctx.strokeStyle = shirt; ctx.lineWidth = 13;
+    ctx.beginPath(); ctx.moveTo(22, -168 + bob); ctx.quadraticCurveTo(36, -138 + bob, hx, hy); ctx.stroke();
+    ctx.fillStyle = skin; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(hx, hy, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
-
   ctx.restore();
 }
 
 // ============================================================================
-// 4. LOCKED CONSISTENT 2D HORROR GHOST (CRISP, EERIE, NEVER CHANGES FORM)
+// 3. LOCKED GHOST ENTITY (WITH AGGRESSIVE CHASING LUNGE + 0.1s FLASH MODE!)
 // ============================================================================
-function drawLockedGhost(ghostDna, x, y, scale, t, isGhostSpeaking, mouthAmt, alpha, facingLeft) {
+function drawLockedGhost(ghostDna, x, y, scale, t, isSpeaking, mouthAmt, alpha, facingLeft, isChasing) {
   ctx.save();
-  ctx.translate(x, y + Math.sin(t * 2.4) * 8);
+  ctx.translate(x, y + Math.sin(t * (isChasing ? 7.5 : 2.2)) * (isChasing ? 12 : 6));
   ctx.scale(facingLeft ? scale : -scale, scale);
-  ctx.globalAlpha = Math.max(0.25, Math.min(0.98, alpha));
+  if (isChasing) {
+    // Aggressive predatory forward chase tilt!
+    ctx.rotate(-0.18);
+  }
+  ctx.globalAlpha = Math.max(0.28, Math.min(0.98, alpha));
 
   const gColor = ghostDna.garment_hex || "#dce6f0";
-  const gShadow = shadeHex(gColor, 0.68);
-  const auraCol = ghostDna.aura_hex || "#8fd4f0";
+  const auraCol = isChasing ? "#ff6b78" : (ghostDna.aura_hex || "#8fd4f0");
   const eyeCol = ghostDna.eye_glow_hex || "#f0fcff";
-  const sway = Math.sin(t * 2.9) * 7;
+  const sway = Math.sin(t * (isChasing ? 9.0 : 2.7)) * (isChasing ? 14 : 6);
 
-  // Cold eerie rim aura
-  const auraR = 115 + (isGhostSpeaking ? mouthAmt * 28 : 0);
-  const aura = ctx.createRadialGradient(0, -115, 14, 0, -115, auraR);
-  aura.addColorStop(0, hexToRgba(auraCol, 0.34));
-  aura.addColorStop(1, "rgba(0,0,0,0)");
-  ctx.fillStyle = aura;
-  ctx.beginPath(); ctx.arc(0, -115, auraR, 0, Math.PI * 2); ctx.fill();
-
-  // Flowing ghostly saree / shroud with crisp cel-shaded folds
-  ctx.fillStyle = gColor;
-  ctx.strokeStyle = "#121a24"; ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  ctx.moveTo(-26, -158);
-  ctx.quadraticCurveTo(-48 + sway, -65, -56 - sway, 22);
-  ctx.quadraticCurveTo(-18, 8, 0, 26);
-  ctx.quadraticCurveTo(22, 10, 52 + sway, 22);
-  ctx.quadraticCurveTo(44 - sway, -65, 26, -158);
-  ctx.closePath(); ctx.fill(); ctx.stroke();
-
-  // Draped fold shadow
-  ctx.fillStyle = gShadow;
-  ctx.beginPath();
-  ctx.moveTo(-22, -154); ctx.quadraticCurveTo(-30 + sway, -60, -34, 14);
-  ctx.lineTo(-10, 18); ctx.quadraticCurveTo(-8, -60, -6, -154);
-  ctx.closePath(); ctx.fill();
-
-  // Long pale eerie arms reaching slightly forward
-  ctx.strokeStyle = gColor; ctx.lineWidth = 10; ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(-24, -142); ctx.quadraticCurveTo(-60, -118 + Math.sin(t * 2.6) * 7, -74, -92);
-  ctx.moveTo(22, -142); ctx.quadraticCurveTo(54, -118 - Math.sin(t * 2.6) * 7, 62, -90);
-  ctx.stroke();
-
-  // Cascading dark hair (locked Ghost DNA)
-  ctx.fillStyle = "#10141c";
-  ctx.beginPath();
-  ctx.moveTo(-32, -200);
-  ctx.quadraticCurveTo(-46 + sway, -128, -38 + sway, -64);
-  ctx.lineTo(38 + sway, -64);
-  ctx.quadraticCurveTo(46 + sway, -128, 32, -200);
-  ctx.arc(0, -200, 32, 0, Math.PI, true);
-  ctx.fill();
-
-  // Pale haunting sculpted face
-  ctx.fillStyle = gColor;
-  ctx.strokeStyle = "#141a24"; ctx.lineWidth = 2.4;
-  ctx.beginPath(); ctx.ellipse(0, -194, 22, 28, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-  // Dark hollow eye sockets + crisp piercing glowing eyes
-  ctx.fillStyle = "#12161f";
-  ctx.beginPath();
-  ctx.ellipse(-8, -198, 6.2, 4.4, 0, 0, Math.PI * 2);
-  ctx.ellipse(8, -198, 6.2, 4.4, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = eyeCol;
-  ctx.beginPath();
-  ctx.arc(-8, -198, 2.7, 0, Math.PI * 2);
-  ctx.arc(8, -198, 2.7, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Ghost mouth opens hauntingly while speaking
-  if (isGhostSpeaking && mouthAmt > 0.06) {
-    ctx.fillStyle = "#0b0d12";
-    ctx.beginPath();
-    ctx.ellipse(0, -176, 6 + mouthAmt * 5, 3 + mouthAmt * 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    ctx.strokeStyle = "#222936"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-7, -176); ctx.quadraticCurveTo(0, -173, 7, -176); ctx.stroke();
+  // Eerie ghostly motion afterimage trail while chasing!
+  if (isChasing) {
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.translate(32, 0);
+    ctx.fillStyle = gColor;
+    ctx.beginPath(); ctx.ellipse(0, -100, 42, 95, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
-  ctx.restore();
-}
+  const aura = ctx.createRadialGradient(0, -115, 14, 0, -115, isChasing ? 145 : 115);
+  aura.addColorStop(0, hexToRgba(auraCol, isChasing ? 0.42 : 0.32));
+  aura.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, -115, isChasing ? 145 : 115, 0, Math.PI * 2); ctx.fill();
 
-function drawCrispWeather(weather, light, t, scarePulse) {
-  if (weather === "heavy_rain" || weather === "drizzle_lightning") {
-    ctx.strokeStyle = "rgba(210, 232, 250, 0.36)";
-    ctx.lineWidth = weather === "heavy_rain" ? 1.8 : 1.2;
+  ctx.fillStyle = gColor; ctx.strokeStyle = "#121a24"; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-26, -158); ctx.quadraticCurveTo(-46 + sway, -65, -54 - sway, 22);
+  ctx.quadraticCurveTo(-18, 8, 0, 26); ctx.quadraticCurveTo(22, 10, 50 + sway, 22);
+  ctx.quadraticCurveTo(42 - sway, -65, 26, -158); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  // Outstretched clawing arms when actively chasing!
+  if (isChasing) {
+    ctx.strokeStyle = gColor; ctx.lineWidth = 11; ctx.lineCap = "round";
     ctx.beginPath();
-    for (const r of SCENE_SEED.rain) {
-      const rx = (r.x - t * r.spd * 7 + W * 20) % W;
-      const ry = (r.y + t * r.spd * 28) % H;
-      ctx.moveTo(rx, ry); ctx.lineTo(rx - 6, ry + r.len);
-    }
+    ctx.moveTo(-22, -142); ctx.quadraticCurveTo(-68, -148 + Math.sin(t * 9) * 8, -102, -126);
+    ctx.moveTo(14, -142); ctx.quadraticCurveTo(-40, -124 - Math.sin(t * 9) * 8, -82, -104);
     ctx.stroke();
   }
 
-  // Subtle floating dust motes catching light (keeps scene crisp, zero muddy fog blur!)
-  for (const d of SCENE_SEED.dust) {
-    const dx = (d.x + Math.sin(t * d.spd + d.ph) * 24 + W) % W;
-    const dy = (d.y - t * d.spd * 11 + H * 10) % H;
-    const a = 0.25 + 0.28 * Math.sin(t * 2.2 + d.ph);
-    ctx.fillStyle = hexToRgba(light.practical || "#ffd787", a);
-    ctx.beginPath(); ctx.arc(dx, dy, d.r, 0, Math.PI * 2); ctx.fill();
-  }
+  // Wild streaming dark hair
+  ctx.fillStyle = "#10141c";
+  ctx.beginPath();
+  ctx.moveTo(-32, -200);
+  ctx.quadraticCurveTo(-44 + sway, -128, (isChasing ? 52 : -36) + sway, -64);
+  ctx.lineTo((isChasing ? 88 : 36) + sway, -64);
+  ctx.quadraticCurveTo(54 + sway, -128, 32, -200);
+  ctx.arc(0, -200, 32, 0, Math.PI, true); ctx.fill();
 
-  // Light tasteful cinema vignette (never blackens the screen!)
-  const vig = ctx.createRadialGradient(W * 0.5, H * 0.48, 360, W * 0.5, H * 0.5, 820);
-  vig.addColorStop(0, "rgba(0,0,0,0)");
-  vig.addColorStop(1, "rgba(6, 10, 18, 0.34)");
-  ctx.fillStyle = vig;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = gColor; ctx.strokeStyle = "#141a24"; ctx.lineWidth = 2.3;
+  ctx.beginPath(); ctx.ellipse(0, -194, 22, 28, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-  if (scarePulse > 0.08) {
-    ctx.fillStyle = `rgba(190, 35, 48, ${scarePulse * 0.22})`;
-    ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#12161f";
+  ctx.beginPath();
+  ctx.ellipse(-8, -198, 6.2, 4.6, 0, 0, Math.PI * 2);
+  ctx.ellipse(8, -198, 6.2, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = isChasing ? "#ffefef" : eyeCol;
+  ctx.beginPath();
+  ctx.arc(-8, -198, 2.8, 0, Math.PI * 2);
+  ctx.arc(8, -198, 2.8, 0, Math.PI * 2); ctx.fill();
+
+  if (isChasing || (isSpeaking && mouthAmt > 0.06)) {
+    ctx.fillStyle = "#0b0d12";
+    const hM = isChasing ? 13 : (3 + mouthAmt * 11);
+    ctx.beginPath(); ctx.ellipse(0, -174, 8, hM, 0, 0, Math.PI * 2); ctx.fill();
   }
+  ctx.restore();
+}
+
+function drawSfxPopup(word, beatAgeSec) {
+  if (!word || beatAgeSec < 0 || beatAgeSec > 1.25) return;
+  const p = beatAgeSec / 1.25;
+  const alpha = p < 0.15 ? (p / 0.15) : Math.max(0, 1.0 - (p - 0.15) / 0.85);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const rx = 980, ry = 180;
+  for (let i = 0; i < 3; i++) {
+    const rad = 22 + ((p * 110 + i * 28) % 105);
+    ctx.strokeStyle = "rgba(235, 64, 64, 0.72)";
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(rx, ry, rad, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.font = "900 34px 'DejaVu Sans', sans-serif";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 6; ctx.strokeStyle = "#0b0d12";
+  ctx.strokeText(word, rx, ry + 12);
+  ctx.fillStyle = "#ffde59";
+  ctx.fillText(word, rx, ry + 12);
+  ctx.restore();
 }
 
 // ============================================================================
-// 5. MAIN 30-FPS RENDER DISPATCHER (COMPOSES DEDICATED CRISP CAMERA SHOTS!)
+// 4. MAIN 30-FPS SUB-SECOND SHOT DISPATCHER (0.1s TO ANY DURATION!)
 // ============================================================================
 window.renderFrame = function(frameIdx, totalFrames, cfg) {
   if (!SCENE_SEED || SCENE_SEED.sceneId !== cfg.scene_id) {
@@ -834,247 +942,173 @@ window.renderFrame = function(frameIdx, totalFrames, cfg) {
 
   const fps = cfg.fps || 30;
   const t = frameIdx / fps;
-  const prog = totalFrames > 1 ? frameIdx / (totalFrames - 1) : 0;
 
-  let activeSpeaker = "";
-  let activeEmotion = "chilling_suspense";
-  for (const ev of cfg.dialogues) {
-    if (t >= ev.start_sec && t <= ev.end_sec) {
-      activeSpeaker = ev.voice_profile;
-      activeEmotion = ev.emotion || "chilling_suspense";
-      break;
-    }
+  // 1. Lookup active dialogue line (for voice speaker, emotion & SFX pop)
+  let activeLine = cfg.dialogues.length > 0 ? cfg.dialogues[0] : null;
+  for (let i = 0; i < cfg.dialogues.length; i++) {
+    const ev = cfg.dialogues[i];
+    if (t >= ev.start_sec) activeLine = ev;
+    if (t >= ev.start_sec && t <= ev.end_sec) break;
   }
+
+  // 2. Lookup EXACT sub-second shot from shot_timeline (0.1s / 0.5s / 1s / 3s!)
+  let activeShot = null;
+  const timeline = cfg.shot_timeline || [];
+  for (let i = 0; i < timeline.length; i++) {
+    const sh = timeline[i];
+    if (t >= sh.start_sec) activeShot = sh;
+    if (t >= sh.start_sec && t < sh.end_sec) break;
+  }
+
+  const beat = activeShot ? activeShot.beat : (activeLine ? activeLine.visual_beat : "old_hall_interior");
+  const holdTorch = activeShot ? !!activeShot.hold_torch : (activeLine ? !!activeLine.hold_torch : false);
+
+  const speaker = activeLine ? (activeLine.voice_profile || "NARRATOR_MAIN") : "NARRATOR_MAIN";
+  const isActivelyTalking = !!(activeLine && t >= activeLine.start_sec && t <= activeLine.end_sec);
+  const emotion = activeLine ? (activeLine.emotion || "chilling_suspense") : "chilling_suspense";
+  const sfxWord = activeLine ? (activeLine.sfx_pop_word || "") : "";
+  const beatAge = activeLine ? (t - activeLine.start_sec) : 99;
+
   const mouthAmt = (cfg.lip_sync_envelope && frameIdx < cfg.lip_sync_envelope.length)
     ? cfg.lip_sync_envelope[frameIdx] : 0.0;
 
-  const isHeroSpeaking = activeSpeaker.startsWith("HERO_");
-  const isSideSpeaking = activeSpeaker.startsWith("SIDE_") || activeSpeaker === "ELDER_MALE";
-  const isGhostSpeaking = activeSpeaker.startsWith("GHOST_");
+  const isHeroTalking = isActivelyTalking && speaker.startsWith("HERO_");
+  const isElderTalking = isActivelyTalking && speaker.startsWith("ELDER_");
+  const isSideTalking = isActivelyTalking && speaker.startsWith("SIDE_");
+  const isGhostTalking = isActivelyTalking && speaker.startsWith("GHOST_");
 
-  // Dynamic fear level spikes when emotion is scared/panicked or ghost confronts hero
   let fearLevel = cfg.emotion_intensity || 5;
-  if (["trembling_fear", "breathless_panic", "shocked_shout", "scared"].includes(activeEmotion)) {
-    fearLevel = Math.max(fearLevel, 8);
-  } else if (["nervous", "chilling_suspense", "whisper"].includes(activeEmotion)) {
+  if (["trembling_fear", "panting_panic", "shocked_shout", "sudden_jolt"].includes(emotion)) {
+    fearLevel = Math.max(fearLevel, 9);
+  } else if (["nervous", "hushed_dread", "chilling_suspense", "whisper"].includes(emotion)) {
     fearLevel = Math.max(fearLevel, 6);
   }
 
-  let scarePulse = 0.0;
-  if (cfg.scare_peak_at_percent > 0.05) {
-    const dist = Math.abs(prog - cfg.scare_peak_at_percent);
-    if (dist < 0.055) scarePulse = Math.max(0, 1.0 - dist / 0.055);
-  }
+  const flicker = 0.82 + 0.18 * Math.sin(t * 9.5);
+  const ghostExists = (cfg.ghost_action && cfg.ghost_action !== "hidden") ||
+    ["ghost_behind_hero", "ghost_reveal_closeup", "ghost_chasing_pursuit", "ghost_flash_01s"].includes(beat) ||
+    isGhostTalking;
 
-  let lightningFlash = 0.0;
-  if (cfg.weather_fx === "drizzle_lightning" || cfg.weather_fx === "heavy_rain") {
-    const cyc = (t * 0.35 + cfg.scene_id) % 5.8;
-    if (cyc > 5.52 && cyc < 5.72) lightningFlash = Math.sin(((cyc - 5.52) / 0.20) * Math.PI);
-  }
+  // Draw exact story-matched background
+  drawBeatBackground(beat, cfg.lighting, t, flicker, ghostExists);
 
-  const flicker = 0.72 + 0.28 * Math.sin(t * 10.5) * (cfg.lantern_flicker || 0.28);
-  const shot = pickCurrentShot(t, prog, cfg, activeSpeaker);
-  const ghostExists = cfg.ghost_action && cfg.ghost_action !== "hidden";
+  const elderDna = {
+    gender: speaker === "ELDER_FEMALE" ? "female" : "male",
+    skin_hex: "#cc9670", hair_hex: "#bfc4c9", shirt_hex: "#78695a",
+    scarf_or_jacket_hex: "#4a3f37", pants_hex: "#30333b",
+  };
+  const sideDna = {
+    gender: speaker === "SIDE_FEMALE" ? "female" : "male",
+    skin_hex: "#d19b75", hair_hex: "#1c1f29", shirt_hex: "#4a5c4f",
+    scarf_or_jacket_hex: "#333f36", pants_hex: "#282c36",
+  };
 
-  // Subtle handheld breathing sway (never excessive blur-inducing zoom!)
-  const swayX = Math.sin(t * 1.9) * 5 + (scarePulse * Math.sin(t * 45) * 16);
-  const swayY = Math.cos(t * 2.3) * 3 + (scarePulse * Math.cos(t * 50) * 12);
-  const panX = (prog - 0.5) * -55;
-
-  ctx.save();
-  ctx.translate(swayX, swayY);
-
-  // Draw crisp background environment FIRST
-  drawEnvironment(
-    cfg.environment,
-    cfg.style_palette,
-    cfg.lighting,
-    t,
-    panX,
-    flicker,
-    lightningFlash,
-    ghostExists // Door opens slightly ajar when ghost is active in house!
-  );
-
-  // Compose EXACT logical cinema framing per shot type (rendered natively at large scale -> ZERO BLUR!)
-  if (shot === "HERO_CLOSEUP") {
-    // Crisp dedicated Close-Up of Hero's terrified expressive face & lantern glow
-    drawSignatureCharacter(
-      cfg.hero_dna,
-      540 + Math.sin(t * 1.2) * 8,
-      910,
-      1.88,
-      t,
-      cfg.hero_action,
-      isHeroSpeaking,
-      mouthAmt,
-      fearLevel,
-      flicker,
-      true
-    );
-  } else if (shot === "GHOST_CLOSEUP" && ghostExists) {
-    // Chilling dedicated Close-Up of the locked consistent Ghost
-    drawLockedGhost(
-      cfg.ghost_dna,
-      640 + Math.sin(t * 1.8) * 10,
-      810,
-      1.92,
-      t,
-      isGhostSpeaking,
-      mouthAmt,
-      0.94,
-      true
-    );
-  } else if (shot === "BEHIND_BACK_LURK" && ghostExists) {
-    // PURE HORROR LOGIC: Hero is on the RIGHT facing RIGHT searching ahead —
-    // Ghost is silently lurking BEHIND Hero's back on the LEFT (viewer sees ghost, hero does NOT!)
-    drawLockedGhost(
-      cfg.ghost_dna,
-      305 + prog * 45,
-      535,
-      0.86,
-      t,
-      isGhostSpeaking,
-      mouthAmt,
-      0.78,
-      false
-    );
-    drawSignatureCharacter(
-      cfg.hero_dna,
-      790,
-      670,
-      1.16,
-      t,
-      "standing_sweeping_light",
-      isHeroSpeaking,
-      mouthAmt,
-      Math.max(6, fearLevel),
-      flicker,
-      true // Facing RIGHT, completely unaware of the ghost behind his back!
-    );
-  } else if (shot === "GHOST_PEEK_DETAIL" && ghostExists) {
-    // Eerie silhouette peeking from the ajar doorway / haveli arch (no hero in frame)
-    drawLockedGhost(
-      cfg.ghost_dna,
-      805 + panX * 0.45,
-      535,
-      0.78,
-      t,
-      isGhostSpeaking,
-      mouthAmt,
-      0.76,
-      true
-    );
-  } else if (shot === "OVER_SHOULDER_GHOST" && ghostExists) {
-    // Dramatic Over-The-Shoulder confrontation shot: Hero foreground left looking straight at Ghost right
-    drawLockedGhost(
-      cfg.ghost_dna,
-      870 - scarePulse * 60,
-      560,
-      1.18 + scarePulse * 0.16,
-      t,
-      isGhostSpeaking,
-      mouthAmt,
-      0.92,
-      true
-    );
-    drawSignatureCharacter(
-      cfg.hero_dna,
-      250,
-      820,
-      1.52,
-      t,
-      "freezing_in_fear",
-      isHeroSpeaking,
-      mouthAmt,
-      Math.max(8, fearLevel),
-      flicker,
-      true
-    );
-  } else if (shot === "FACEOFF_WIDE" && ghostExists) {
-    // Full confrontation wide shot (ONLY triggered when hero_aware_of_ghost == true!)
-    drawLockedGhost(
-      cfg.ghost_dna,
-      910 - prog * 95,
-      560,
-      1.06,
-      t,
-      isGhostSpeaking,
-      mouthAmt,
-      0.90,
-      true
-    );
-    drawSignatureCharacter(
-      cfg.hero_dna,
-      330,
-      660,
-      1.08,
-      t,
-      cfg.hero_action === "running_away" ? "running_away" : "freezing_in_fear",
-      isHeroSpeaking,
-      mouthAmt,
-      Math.max(8, fearLevel),
-      flicker,
-      cfg.hero_action !== "running_away"
-    );
-  } else if (shot === "TWO_SHOT_DIALOGUE") {
-    // Crisp two-person conversation shot (Hero + Supporting Character)
-    const sideDna = {
-      gender: cfg.supporting_is_female ? "female" : "male",
-      skin_hex: "#cc9670",
-      hair_hex: "#282832",
-      shirt_hex: "#59485e",
-      scarf_or_jacket_hex: "#3b3040",
-      pants_hex: "#272b36",
-      prop_type: "lantern",
-      prop_glow_hex: "#ffd980",
-    };
-    drawSignatureCharacter(
-      cfg.hero_dna, 385, 675, 1.15, t, "talking_nervously",
-      isHeroSpeaking, mouthAmt, fearLevel, flicker, true
-    );
-    drawSignatureCharacter(
-      sideDna, 845, 665, 1.10, t + 1.1, "talking_nervously",
-      isSideSpeaking, mouthAmt, Math.max(6, fearLevel), flicker, false
-    );
-  } else if (shot === "ROOM_POV_SWEEP") {
-    // Crisp eerie room inspection shot — empty room with sweeping flashlight/lantern beam
-    const bx = 640 + Math.sin(t * 1.4) * 320;
-    const by = 370 + Math.cos(t * 0.9) * 80;
-    const beam = ctx.createRadialGradient(bx, by, 18, bx, by, 240);
-    beam.addColorStop(0, hexToRgba(cfg.hero_dna.prop_glow_hex || "#ffd06b", 0.32 * flicker));
-    beam.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = beam;
-    ctx.beginPath(); ctx.arc(bx, by, 240, 0, Math.PI * 2); ctx.fill();
+  // ==================== COMPOSE EXACT SHOT ====================
+  if (beat === "ghost_flash_01s") {
+    // 0.1s - 0.2s subliminal horror jump-flash!
+    const shakeX = Math.sin(t * 90) * 14;
+    const shakeY = Math.cos(t * 85) * 10;
+    drawLockedGhost(cfg.ghost_dna, 640 + shakeX, 950 + shakeY, 2.55, t, true, 0.9, 0.98, true, true);
+    ctx.fillStyle = "rgba(255, 45, 55, 0.18)";
+    ctx.fillRect(0, 0, W, H);
+  } else if (beat === "hero_running_panting") {
+    // HERO SPRINTING & PANTING (Clear visible face, heaving breath, fast scrolling chase!)
+    drawOriginalCharacter(cfg.hero_dna, 660, 815, 1.56, t, {
+      isRunning: true, isPanting: true, lookBack: false,
+      isSpeaking: isHeroTalking, mouthAmt, fearLevel: 9, holdTorch, flicker, facingRight: true,
+    });
+  } else if (beat === "hero_running_lookback") {
+    // HERO SPRINTING WHILE LOOKING BACK IN TERROR OVER SHOULDER!
+    drawOriginalCharacter(cfg.hero_dna, 700, 815, 1.56, t, {
+      isRunning: true, isPanting: true, lookBack: true,
+      isSpeaking: isHeroTalking, mouthAmt, fearLevel: 9, holdTorch, flicker, facingRight: true,
+    });
+  } else if (beat === "ghost_chasing_pursuit") {
+    // GHOST ACTIVELY CHASING RIGHT BEHIND (Aggressive lunge + outstretched arms!)
+    drawLockedGhost(cfg.ghost_dna, 620, 745, 1.62, t, isGhostTalking, mouthAmt, 0.96, false, true);
+  } else if (beat === "clue_object_closeup") {
+    // Pure object close-up
+  } else if (beat === "hero_shock_closeup") {
+    drawOriginalCharacter(cfg.hero_dna, 580, 915, 1.82, t, {
+      isPanting: (emotion === "panting_panic"), isSpeaking: isHeroTalking, mouthAmt,
+      fearLevel: Math.max(8, fearLevel), holdTorch, flicker, facingRight: true,
+    });
+  } else if (beat === "elder_warning_closeup") {
+    drawOriginalCharacter(elderDna, 640, 915, 1.82, t, {
+      isSpeaking: isElderTalking, mouthAmt, fearLevel: Math.max(6, fearLevel),
+      holdTorch: false, flicker, facingRight: false, isElder: true,
+    });
+  } else if (beat === "character_talk_closeup") {
+    drawOriginalCharacter(sideDna, 640, 915, 1.82, t, {
+      isSpeaking: isSideTalking, mouthAmt, fearLevel, holdTorch: false, flicker, facingRight: false,
+    });
+  } else if (beat === "ghost_reveal_closeup") {
+    drawLockedGhost(cfg.ghost_dna, 640, 815, 1.85, t, isGhostTalking, mouthAmt, 0.95, true, false);
+  } else if (beat === "ghost_behind_hero") {
+    drawLockedGhost(cfg.ghost_dna, 310, 545, 0.88, t, false, 0, 0.82, false, false);
+    drawOriginalCharacter(cfg.hero_dna, 780, 685, 1.24, t, {
+      isSpeaking: isHeroTalking, mouthAmt, fearLevel: Math.max(6, fearLevel), holdTorch, flicker, facingRight: true,
+    });
+  } else if (beat === "door_or_window_scare") {
+    if (ghostExists) {
+      drawLockedGhost(cfg.ghost_dna, 855, 535, 0.78, t, isGhostTalking, mouthAmt, 0.78, true, false);
+    }
+    drawOriginalCharacter(cfg.hero_dna, 340, 685, 1.22, t, {
+      isSpeaking: isHeroTalking, mouthAmt, fearLevel: Math.max(7, fearLevel), holdTorch, flicker, facingRight: true,
+    });
+  } else if (beat === "car_interior_night") {
+    drawOriginalCharacter(cfg.hero_dna, 390, 775, 1.35, t, {
+      isSpeaking: isHeroTalking, mouthAmt, fearLevel, holdTorch: false, flicker, facingRight: true,
+    });
   } else {
-    // HERO_SEARCH_MEDIUM or ESTABLISH_WIDE: Hero walking/searching cleanly (NO illogical ghost in front!)
-    const hx = (shot === "ESTABLISH_WIDE")
-      ? 310 + prog * 140
-      : 430 + Math.sin(t * 0.8) * 35;
-    const hScale = (shot === "ESTABLISH_WIDE") ? 0.96 : 1.18;
-    drawSignatureCharacter(
-      cfg.hero_dna,
-      hx,
-      shot === "ESTABLISH_WIDE" ? 645 : 678,
-      hScale,
-      t,
-      cfg.hero_action,
-      isHeroSpeaking,
-      mouthAmt,
-      fearLevel,
-      flicker,
-      true
-    );
+    const walkBeats = new Set([
+      "village_road_night", "village_day_street", "highway_night_road",
+      "forest_path_night", "hostel_corridor_night", "hospital_or_office_corridor",
+      "dark_stairs_search", "foggy_tracks_night",
+    ]);
+    drawOriginalCharacter(cfg.hero_dna, 420, 685, 1.22, t, {
+      isWalking: walkBeats.has(beat), isPanting: (emotion === "panting_panic"),
+      isSpeaking: isHeroTalking, mouthAmt, fearLevel, holdTorch, flicker, facingRight: true,
+    });
+    if (cfg.has_supporting_char && !beat.includes("dark_stairs") && !beat.includes("storeroom")) {
+      drawOriginalCharacter(cfg.supporting_is_elder ? elderDna : sideDna, 845, 680, 1.18, t + 1.0, {
+        isSpeaking: isSideTalking || isElderTalking, mouthAmt, fearLevel,
+        holdTorch: false, flicker, facingRight: false, isElder: !!cfg.supporting_is_elder,
+      });
+    }
   }
 
-  // Crisp dust / rain & tasteful vignette
-  drawCrispWeather(cfg.weather_fx, cfg.lighting, t, scarePulse);
-  ctx.restore();
+  // Weather particles
+  if (beat === "rainy_storm_night" || cfg.weather_fx === "heavy_rain") {
+    ctx.strokeStyle = "rgba(210, 232, 250, 0.38)";
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    for (const r of SCENE_SEED.rain) {
+      const rx = (r.x - t * r.spd * 7 + W * 20) % W;
+      const ry = (r.y + t * r.spd * 28) % H;
+      ctx.moveTo(rx, ry); ctx.lineTo(rx - 6, ry + r.len);
+    }
+    ctx.stroke();
+  } else if (!beat.includes("day") && beat !== "old_temple_or_ghat" && beat !== "ghost_flash_01s") {
+    for (const d of SCENE_SEED.dust) {
+      const dx = (d.x + Math.sin(t * d.spd + d.ph) * 20 + W) % W;
+      const dy = (d.y - t * d.spd * 10 + H * 10) % H;
+      const a = 0.22 + 0.22 * Math.sin(t * 2.0 + d.ph);
+      ctx.fillStyle = `rgba(255,224,155,${a})`;
+      ctx.beginPath(); ctx.arc(dx, dy, d.r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
 
-  // Thin crisp cinema letterbox bars
+  const vig = ctx.createRadialGradient(W * 0.5, H * 0.48, 390, W * 0.5, H * 0.5, 840);
+  vig.addColorStop(0, "rgba(0,0,0,0)");
+  vig.addColorStop(1, "rgba(6, 10, 18, 0.28)");
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+
+  drawSfxPopup(sfxWord, beatAge);
+
   ctx.fillStyle = "#080b10";
-  ctx.fillRect(0, 0, W, 18);
-  ctx.fillRect(0, H - 18, W, 18);
+  ctx.fillRect(0, 0, W, 16);
+  ctx.fillRect(0, H - 16, W, 16);
 };
 </script>
 </body>
@@ -1083,17 +1117,9 @@ window.renderFrame = function(frameIdx, totalFrames, cfg) {
 
 
 def _render_single_scene(page, scene_cfg: dict, out_mp4: Path) -> None:
-    """
-    Renders true 30 FPS frames with high-clarity JPEG capture, FFmpeg unsharp filter,
-    and CRF 18 encoding so output is razor-sharp with ZERO blur!
-    """
     fps = int(scene_cfg["fps"])
     total_frames = int(scene_cfg["total_frames"])
-    boost = float(scene_cfg.get("min_brightness_boost", 1.12))
-    gamma_val = round(max(1.04, min(1.22, boost)), 2)
-
-    # Crisp Granny-style visibility + unsharp mask eliminates any softness/blur
-    vf_chain = f"eq=gamma={gamma_val}:brightness=0.02:contrast=1.07,unsharp=5:5:0.65:3:3:0.25,format=yuv420p"
+    vf_chain = "eq=gamma=1.08:brightness=0.01:contrast=1.06,unsharp=5:5:0.65:3:3:0.25,format=yuv420p"
 
     cmd = [
         "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
@@ -1123,7 +1149,7 @@ def _render_single_scene(page, scene_cfg: dict, out_mp4: Path) -> None:
             proc.stdin.write(jpg_bytes)
             if f_idx > 0 and f_idx % 300 == 0:
                 pct = int((f_idx / total_frames) * 100)
-                print(f"    -> Scene {scene_cfg['scene_id']:02d} (30 FPS crisp): {pct}% ({f_idx}/{total_frames} frames)")
+                print(f"    -> Scene {scene_cfg['scene_id']:02d} (V4 Action-Cut 30-FPS): {pct}% ({f_idx}/{total_frames})")
     finally:
         proc.stdin.close()
         ret = proc.wait()
@@ -1140,6 +1166,11 @@ def render_all_animated_scenes() -> bool:
     timeline = json.loads((WORK_DIR / "03_audio_timeline.json").read_text(encoding="utf-8"))
 
     state = load_project_state()
+    if state.get("animator_version") != "v4_dynamic_cuts":
+        state["completed_scenes"] = []
+        state["animator_version"] = "v4_dynamic_cuts"
+        save_project_state(state)
+
     completed = set(state.get("completed_scenes", []))
 
     mc = direction["master_config"]
@@ -1154,7 +1185,7 @@ def render_all_animated_scenes() -> bool:
     html_path = WORK_DIR / "_quantum_canvas_engine.html"
     html_path.write_text(ANIMATION_ENGINE_HTML, encoding="utf-8")
 
-    print(f"[04_Animator] Booting V2 Crisp {VIDEO_CONFIG['fps']}-FPS Cinema Engine (Style: {anim_style})...")
+    print(f"[04_Animator] Booting V4 Sub-Second Action-Cut {VIDEO_CONFIG['fps']}-FPS Cinema Engine...")
 
     with sync_playwright() as p:
         browser = p.chromium.launch(
@@ -1173,11 +1204,11 @@ def render_all_animated_scenes() -> bool:
             out_mp4 = SCENES_DIR / f"scene_{sid:02d}.mp4"
 
             if sid in completed and out_mp4.exists() and out_mp4.stat().st_size > 15000:
-                print(f"[04_Animator] Scene {sid:02d} already rendered (checkpoint) -> skipping.")
+                print(f"[04_Animator] Scene {sid:02d} already rendered (V4 checkpoint) -> skipping.")
                 continue
 
             if should_checkpoint_exit(buffer_seconds=480):
-                print(f"[04_Animator] Cloud time safety reached before Scene {sid:02d}. Saving checkpoint for next run!")
+                print(f"[04_Animator] Cloud time safety reached before Scene {sid:02d}. Saving checkpoint...")
                 state["completed_scenes"] = sorted(completed)
                 save_project_state(state)
                 browser.close()
@@ -1189,32 +1220,24 @@ def render_all_animated_scenes() -> bool:
             light_obj = LIGHTING_CODES.get(light_code, LIGHTING_CODES["LIGHT-03"])
 
             speakers = {ev["voice_profile"] for ev in t_sc["dialogues"]}
-            has_support = any(s.startswith("SIDE_") or s == "ELDER_MALE" for s in speakers)
-            support_female = "SIDE_FEMALE" in speakers
+            has_support = any(s.startswith(("SIDE_", "ELDER_")) for s in speakers)
+            is_elder = any(s.startswith("ELDER_") for s in speakers)
 
             scene_cfg = {
                 "scene_id": sid,
                 "fps": VIDEO_CONFIG["fps"],
                 "total_frames": t_sc["total_frames"],
-                "animation_style": anim_style,
                 "style_palette": style_palette,
                 "lighting": light_obj,
-                "environment": d_meta.get("environment", "granny_wooden_hallway"),
-                "camera_code": d_meta.get("camera_code", "CAM-01"),
-                "shot_plan": d_meta.get("shot_plan", "suspense_hero_search_cuts"),
-                "hero_aware_of_ghost": bool(d_meta.get("hero_aware_of_ghost", sc_meta.get("hero_aware_of_ghost", False))),
-                "hero_action": d_meta.get("hero_action", "walking_cautiously"),
                 "ghost_action": d_meta.get("ghost_action", "hidden"),
                 "weather_fx": d_meta.get("weather_fx", "light_dust"),
-                "lantern_flicker": d_meta.get("lantern_flicker", 0.28),
-                "min_brightness_boost": d_meta.get("min_brightness_boost", 1.12),
-                "scare_peak_at_percent": d_meta.get("scare_peak_at_percent", 0.0),
                 "emotion_intensity": int(sc_meta.get("emotion_intensity", 5)),
                 "hero_dna": hero_dna,
                 "ghost_dna": ghost_dna,
                 "has_supporting_char": has_support,
-                "supporting_is_female": support_female,
+                "supporting_is_elder": is_elder,
                 "dialogues": t_sc["dialogues"],
+                "shot_timeline": t_sc.get("shot_timeline", []),
                 "lip_sync_envelope": t_sc["lip_sync_envelope"],
             }
 
@@ -1225,7 +1248,7 @@ def render_all_animated_scenes() -> bool:
 
         browser.close()
 
-    print(f"[04_Animator] ALL {len(timeline['scenes'])} CRISP 30-FPS ANIMATED SCENES COMPLETE!")
+    print(f"[04_Animator] ALL {len(timeline['scenes'])} V4 ACTION-CUT 30-FPS SCENES COMPLETE!")
     return True
 
 
