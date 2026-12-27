@@ -1,11 +1,13 @@
 import asyncio
 import json
 import math
+import re
 import subprocess
 import wave
 import time
 from pathlib import Path
 import numpy as np
+import requests
 import edge_tts
 
 from agents.config import (
@@ -64,18 +66,97 @@ def _shift_param(base: str, delta: int, unit: str, lo: int, hi: int) -> str:
     return f"{max(lo, min(hi, val + delta)):+d}{unit}"
 
 
+def _clean_tts_text(text: str) -> str:
+    """Sanitizes text so Edge-TTS never drops connection (code 1006) on odd symbols/emojis."""
+    s = str(text or "")
+    # Remove markdown & control/emoji characters that break Edge-TTS SSML
+    s = re.sub(r"[*_`~#<>\[\]{}|\\]", " ", s)
+    s = "".join(ch for ch in s if ord(ch) < 0x10000)
+    # Replace repeated dots/dashes with smooth spoken pause commas
+    s = re.sub(r"\.{2,}|…+", ", ", s)
+    s = re.sub(r"—|--+", ", ", s)
+    s = re.sub(r"[\"'“”‘’]", "", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def _split_chunks(text: str, max_len: int = 140) -> list[str]:
+    words = text.split()
+    chunks, cur = [], ""
+    for w in words:
+        if len(cur) + len(w) + 1 <= max_len:
+            cur = f"{cur} {w}".strip()
+        else:
+            if cur:
+                chunks.append(cur)
+            cur = w
+    if cur:
+        chunks.append(cur)
+    return chunks or [text[:max_len]]
+
+
+def _fallback_google_tts(text: str, out_mp3: Path) -> bool:
+    """Emergency zero-crash Hindi TTS backup if Microsoft Edge-TTS rate-limits an IP."""
+    try:
+        chunks = _split_chunks(text, max_len=140)
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0 Safari/537.36",
+            "Referer": "https://translate.google.com/",
+        }
+        buf = bytearray()
+        for ch in chunks:
+            r = requests.get(
+                "https://translate.google.com/translate_tts",
+                params={"ie": "UTF-8", "client": "tw-ob", "tl": "hi", "q": ch},
+                headers=headers,
+                timeout=25,
+            )
+            if r.status_code == 200 and len(r.content) > 250:
+                buf.extend(r.content)
+            else:
+                return False
+            time.sleep(0.25)
+        if len(buf) > 400:
+            out_mp3.write_bytes(bytes(buf))
+            return True
+    except Exception as e:
+        print(f"    [TTS Backup] Google TTS note: {e}")
+    return False
+
+
 async def _synthesize_edge_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path) -> None:
+    clean_text = _clean_tts_text(text)
+    if not clean_text:
+        clean_text = "कहानी आगे बढ़ती है।"
+
+    alt_voice = "hi-IN-MadhurNeural" if voice == "hi-IN-SwaraNeural" else "hi-IN-SwaraNeural"
+    attempts = [
+        (voice, rate, pitch, 2),
+        (voice, rate, pitch, 5),
+        (voice, "+0%", "+0Hz", 8),
+        (alt_voice, "+0%", "+0Hz", 12),
+        (voice, "+0%", "+0Hz", 15),
+    ]
+
     last_err = None
-    for attempt in range(4):
+    for idx, (v, r, p, backoff) in enumerate(attempts, start=1):
         try:
-            communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
-            await communicate.save(str(out_mp3))
+            out_mp3.unlink(missing_ok=True)
+            communicate = edge_tts.Communicate(text=clean_text, voice=v, rate=r, pitch=p)
+            await asyncio.wait_for(communicate.save(str(out_mp3)), timeout=45)
             if out_mp3.exists() and out_mp3.stat().st_size > 400:
                 return
         except Exception as e:
             last_err = e
-            await asyncio.sleep((attempt + 1) * 3)
-    raise RuntimeError(f"Edge-TTS failed after retries: {last_err}")
+            print(f"    [03_VoiceStudio] Edge-TTS glitch (try {idx}/5 on {v}): {str(e)[:90]} -> retrying in {backoff}s...")
+            await asyncio.sleep(backoff)
+
+    # Final emergency backup so a temporary Microsoft 1006 drop NEVER kills the episode!
+    print("    [03_VoiceStudio] Switching this line to emergency Hindi TTS backup to keep episode running...")
+    if _fallback_google_tts(clean_text, out_mp3):
+        return
+
+    raise RuntimeError(f"All TTS engines failed after retries: {last_err}")
 
 
 def _apply_clean_cinema_eq(raw_mp3: Path, processed_wav: Path, fx_mode: str, emotion: str) -> None:
@@ -168,7 +249,6 @@ def _expand_line_shots(shots: list, start_sec: float, end_sec: float, hold_torch
     if not shots:
         return [{"start_sec": round(start_sec, 3), "end_sec": round(end_sec, 3), "beat": "old_hall_interior", "hold_torch": hold_torch}]
 
-    # Allocate exact `sec` shots first, then distribute remaining time across `share` shots
     fixed_total = sum(float(s["sec"]) for s in shots if "sec" in s)
     share_items = [s for s in shots if "sec" not in s]
 
@@ -182,7 +262,6 @@ def _expand_line_shots(shots: list, start_sec: float, end_sec: float, hold_torch
     remaining = max(0.0, total_dur - allocated_fixed)
     share_sum = sum(max(0.05, float(s.get("share", 1.0))) for s in share_items) or 1.0
 
-    # If all shots were `sec` and ended early, extend the final shot to fill line cleanly
     raw_durs = []
     for s in shots:
         if "sec" in s:
@@ -303,7 +382,6 @@ async def _generate_all_scene_voices() -> dict:
             emotion = dlg.get("emotion", "chilling_suspense")
             shift = EMOTION_SHIFTS.get(emotion, EMOTION_SHIFTS["chilling_suspense"])
 
-            # Dramatic pre-beat silence before sudden jolts or whispers!
             if shift["pre_silence"] > 0.0:
                 chunks.append(np.zeros(int(shift["pre_silence"] * sr), dtype=np.float32))
                 cursor_sec += shift["pre_silence"]
@@ -325,7 +403,6 @@ async def _generate_all_scene_voices() -> dict:
 
             line_samples, line_sr = _read_wav_pcm(proc_wav)
 
-            # Natural human gasp/inhale before shocked/panicked human lines
             if shift["gasp"] and not vp.startswith("GHOST_"):
                 gasp = _synth_sharp_breath(
                     sr=line_sr,
@@ -344,7 +421,6 @@ async def _generate_all_scene_voices() -> dict:
             pause_ms = max(140, min(520, pause_ms))
             block_end_sec = round(end_sec + pause_ms / 1000.0, 3)
 
-            # Expand sub-second story-driven shots (0.1s, 0.5s, 1s, 3s...)
             shots_raw = dlg.get("shots") or [{"beat": dlg.get("visual_beat", "old_hall_interior"), "share": 1.0}]
             expanded_shots = _expand_line_shots(
                 shots_raw,
@@ -375,6 +451,8 @@ async def _generate_all_scene_voices() -> dict:
 
             raw_mp3.unlink(missing_ok=True)
             proc_wav.unlink(missing_ok=True)
+            # Polite delay between TTS calls prevents Microsoft 1006 IP throttling
+            await asyncio.sleep(0.45)
 
         chunks.append(np.zeros(int(0.30 * sr), dtype=np.float32))
         cursor_sec += 0.30
@@ -396,7 +474,7 @@ async def _generate_all_scene_voices() -> dict:
         }
         scene_timelines.append(scene_entry)
         _save_timeline_snapshot(timeline_path, scene_timelines)
-        time.sleep(0.30)
+        await asyncio.sleep(0.50)
 
     total_duration = sum(s["duration_sec"] for s in scene_timelines)
     print(
