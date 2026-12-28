@@ -1,7 +1,7 @@
 {
-  "episode_id": "ep_20261227_072258",
+  "episode_id": "ep_20261228_043853",
   "stage": "UPLOADED",
-  "created_at": "2026-12-27T07:22:58.132306+00:00",
+  "created_at": "2026-12-28T04:38:53.284904+00:00",
   "completed_scenes": [
     1,
     2,
@@ -25,13 +25,13 @@
     20
   ],
   "audit_attempts": 0,
-  "updated_at": "2026-12-27T08:40:25.984250+00:00",
+  "updated_at": "2026-12-28T06:17:01.062597+00:00",
   "animator_version": "v4_dynamic_cuts",
   "last_upload_result": {
     "uploaded": true,
-    "video_id": "q8kl7CEzNi0",
-    "url": "https://www.youtube.com/watch?v=q8kl7CEzNi0",
-    "title": "Varanasi Ke Purane Ghantaghar Ka Rahasya: 11:58 Baje Kya Hota Hai? | Horror Story",
+    "video_id": "2Q0uqTS9Yw0",
+    "url": "https://www.youtube.com/watch?v=2Q0uqTS9Yw0",
+    "title": "Shimla Ke Haunted Studio Ka Rahasya: Raat 2:15 Baje Ka Audio Tape",
     "privacy": "private"
   }
 }
