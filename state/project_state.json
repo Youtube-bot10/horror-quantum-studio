@@ -1,7 +1,7 @@
 {
-  "episode_id": "ep_20261229_053029",
+  "episode_id": "ep_20261230_042907",
   "stage": "UPLOADED",
-  "created_at": "2026-12-29T05:30:29.047283+00:00",
+  "created_at": "2026-12-30T04:29:07.724229+00:00",
   "completed_scenes": [
     1,
     2,
@@ -25,13 +25,13 @@
     20
   ],
   "audit_attempts": 0,
-  "updated_at": "2026-12-29T06:17:45.282824+00:00",
+  "updated_at": "2026-12-30T05:34:54.814294+00:00",
   "animator_version": "v4_dynamic_cuts",
   "last_upload_result": {
     "uploaded": true,
-    "video_id": "LMHL40-tQpw",
-    "url": "https://www.youtube.com/watch?v=LMHL40-tQpw",
-    "title": "Dhanaulti Ropeway Tower 4: Raat 2:30 Baje Band Pade Cabin Se Aayi Ajeeb Awaaz!",
+    "video_id": "Yr_QYYwKT84",
+    "url": "https://www.youtube.com/watch?v=Yr_QYYwKT84",
+    "title": "Majestic Talkies: Raat 12:45 Baje Ka Aakhri Reel | Hindi Horror Story",
     "privacy": "private"
   }
 }

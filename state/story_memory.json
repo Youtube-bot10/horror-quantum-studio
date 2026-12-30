@@ -10,7 +10,8 @@
     "Munnar Ghat Check-Post No. 7: Raat 1:45 Baje Ka Khaufnak Register",
     "Varanasi Ke Purane Ghantaghar Ka Rahasya: Raat 11:58 Baje Ka Aakhri Pendulum",
     "Shimla Ke Band Sound Studio Ka Rahasya: Raat 2:15 Baje Ka Aakhri Audio Tape",
-    "Dhanaulti Ropeway Tower 4: Raat 2:30 Baje Ka Aakhri Cable Car Signal"
+    "Dhanaulti Ropeway Tower 4: Raat 2:30 Baje Ka Aakhri Cable Car Signal",
+    "Majestic Talkies Ka Band Projection Room: Raat 12:45 Baje Ka Aakhri Reel"
   ],
   "used_locations": [
     "Purani Haveli ke niche sthit 250 saal purana namm lime-mortar tehkhana, jahan hawa mein purani kitabon aur jali hui mitti ke tel ki mehak hai, aur deewaron par Asaf Jahi nishan bane hain.",
@@ -23,7 +24,8 @@
     "Kerala-Tamil Nadu border par dense jungle ke beech 70 saal purana 'Forest Check-Post & Timber Yard No. 7'. Charon taraf lakdi ke vishalkaya dher, zang-laga iron weighbridge platform, wet eucalyptus ki teez mehak, aur flickering peeli light wala chhota wooden control cabin.",
     "Varanasi ke ek sunsaan chowk par sthit 110 saal purana Victorian-style ghantaghar, jahan ooper mechanical brass gear room mein zang-lage vishalkaya pendulum aur dhundli peeli roshni hai.",
     "Shimla ke sunsaan deodar jungle ke paas sthit 90 saal purana 'Columbia Sound Archive Studio'. Jahan diwaron par sili hui kaali acoustic velvet, purane brass reel-to-reel tape decks, dhundli peeli hanging bulbs aur teez pahadi kohra hai.",
-    "Uttarakhand ke Dhanaulti ghati mein sthit 80 saal purana zang-laga Ropeway Tower No. 4 Control Cabin. Charon taraf vishalkaya deodar ke ped, hawa mein behne wali barfani thand, zang-lage steel cables ki charcharahat aur patthar ke bane purane operator room par jamti kohre ki parat."
+    "Uttarakhand ke Dhanaulti ghati mein sthit 80 saal purana zang-laga Ropeway Tower No. 4 Control Cabin. Charon taraf vishalkaya deodar ke ped, hawa mein behne wali barfani thand, zang-lage steel cables ki charcharahat aur patthar ke bane purane operator room par jamti kohre ki parat.",
+    "Purani Dilli ke kinare sthit 80 saal purana, 1985 se band pada 'Majestic Talkies'. Andar red-velvet phati hui auditorium seats, deewaron par zang-lage exhaust fans, hawa mein purani acetate reel aur jali hui machine-oil ki teekhi mehak, aur doosri manzil par ek sound-proof lohe ke darwaze wala narrow Projection Booth."
   ],
   "used_ghost_concepts": [
     "The Darogah of 1750 (Behram Khan)",
@@ -36,7 +38,8 @@
     "Chhapwaala Subedar",
     "The Clockwork Phantom (1942 ka Samay-Palak)",
     "Sangeeta Devi (The Silent Vocalist)",
-    "Cabin 7 Ki Baraf-Rukhi Rooh"
+    "Cabin 7 Ki Baraf-Rukhi Rooh",
+    "The Celluloid Projectionist (Rahmat Miyan)"
   ],
   "used_twists": [
     "Qadir Chacha koi aam watchman nahi balki Behram Khan ke aakhri khoon hain jo har 50 saal par survey team ko andar aane dete hain taaki koi bahar ka insaan dastavez lekar rooh ka pehra tod sake; Sameer ka apna pardada wahi shaks tha jisne 1948 mein ye aakhri tala lagaya tha.",
@@ -49,29 +52,33 @@
     "Raghav register ke 1962 section ko check karta hai aur shock mein reh jata hai—Madhavan Nair, jo poori raat Raghav ke saath cabin mein baitha tha, darasal 1 ghante pehle hi ghat road par accident mein mar chuka tha aur wo apne 60 saal purane gunaah ko chhipane ke liye Raghav ko aatma ke aage balidaan karne laaya tha.",
     "Devraj ko ehsas hota hai ki ghost use ghadi theek karne se rokk nahi raha tha balki zabardasti 12 bajwane ki koshish kar raha tha taaki underground chemical valve khul sake; Devraj ko ghadi theek karne ke bajaye heavy wrench se main pendulum shaft ko todna padta hai.",
     "Aatma Varun ko maarne nahi balki apni aakhri adhoori 2-minute ki bandish ko poora karwane aayi thi. Varun ko tape band nahi karni balki mic par uski dhun se matching taan gaakar tape ko complete karna tha taaki 60 saal se atak hui aatma ko mukti mil sake.",
-    "Rooh Kabir ko maarne nahi aayi thi; ropeway ka main anchor cable tootne wala tha jisse neeche gaon par 10-ton mukhya taar gir jata. Rooh 35 saal se uss cable ko apne frozen haathon se pakad kar roke hue thi; use Kabir se sirf heavy mechanical gear-lock pin lagwana tha taaki cable hamesha ke liye secure ho sake aur uski aatma mukt ho sake."
+    "Rooh Kabir ko maarne nahi aayi thi; ropeway ka main anchor cable tootne wala tha jisse neeche gaon par 10-ton mukhya taar gir jata. Rooh 35 saal se uss cable ko apne frozen haathon se pakad kar roke hue thi; use Kabir se sirf heavy mechanical gear-lock pin lagwana tha taaki cable hamesha ke liye secure ho sake aur uski aatma mukt ho sake.",
+    "Aatma Alok ko maarne ya darane nahi aayi thi; balki projection room ke zang-lage floor beam ke niche 1978 se atka hua 400-kilo ka unexploded carbon-arc cylinder tha jo building girte hi poore mohalle ko uda deta. Rooh Alok ko projector ke manual release lever se uss cylinder ki safety-chain lock karwana chahti thi taaki aane wali demolition team aur aas-paas ke log bach sakein."
   ],
   "used_true_story_keys": [
     "nizam_secret_vault_guardian"
   ],
   "last_true_story_date": "2026-12-24T10:27:16.246121+00:00",
-  "episodes_completed": 11,
+  "episodes_completed": 12,
   "used_archetypes": [
     "ARCH_NIGHT_SHIFT",
     "ARCH_HOSTEL_PG",
     "ARCH_FOREST_VILLAGE",
-    "ARCH_HIGHWAY_NIGHT"
+    "ARCH_HIGHWAY_NIGHT",
+    "ARCH_FAMILY_SECRET"
   ],
   "used_hooks": [
     "MIDNIGHT_CALL_OR_K",
     "STRANGE_LOCAL_WARN",
     "FORBIDDEN_PLACE_FA",
-    "IN_MEDIA_RES_CHASE"
+    "IN_MEDIA_RES_CHASE",
+    "IMPOSSIBLE_CLUE: O"
   ],
   "used_twists_styles": [
     "MIMIC_VOICE_TRAP: ",
     "WRONG_PLACE_OR_TIM",
     "DAYLIGHT_CHILL_CLI",
-    "THE_HELPER_WAS_THE"
+    "THE_HELPER_WAS_THE",
+    "WARNING_NOT_ATTACK"
   ]
 }
