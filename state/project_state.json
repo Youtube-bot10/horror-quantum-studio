@@ -1,7 +1,7 @@
 {
-  "episode_id": "ep_20261231_042822",
+  "episode_id": "ep_20270101_043041",
   "stage": "UPLOADED",
-  "created_at": "2026-12-31T04:28:22.495208+00:00",
+  "created_at": "2027-01-01T04:30:41.141566+00:00",
   "completed_scenes": [
     1,
     2,
@@ -25,13 +25,13 @@
     20
   ],
   "audit_attempts": 0,
-  "updated_at": "2026-12-31T05:35:44.911911+00:00",
+  "updated_at": "2027-01-01T05:41:35.412860+00:00",
   "animator_version": "v4_dynamic_cuts",
   "last_upload_result": {
     "uploaded": true,
-    "video_id": "msWBpV82SwY",
-    "url": "https://www.youtube.com/watch?v=msWBpV82SwY",
-    "title": "Raniganj Pit No. 7: Raat 2:15 Baje Aaya Aakhri Radio Call | Horror Story",
+    "video_id": "RlWnqR53nqk",
+    "url": "https://www.youtube.com/watch?v=RlWnqR53nqk",
+    "title": "Kurseong Dow Hill: Raat 2 Baje Ka Aakhri Signal (Based on True Story)",
     "privacy": "private"
   }
 }
