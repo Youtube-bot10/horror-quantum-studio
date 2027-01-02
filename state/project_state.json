@@ -1,7 +1,7 @@
 {
-  "episode_id": "ep_20270101_043041",
+  "episode_id": "ep_20270102_042105",
   "stage": "UPLOADED",
-  "created_at": "2027-01-01T04:30:41.141566+00:00",
+  "created_at": "2027-01-02T04:21:05.685953+00:00",
   "completed_scenes": [
     1,
     2,
@@ -25,13 +25,13 @@
     20
   ],
   "audit_attempts": 0,
-  "updated_at": "2027-01-01T05:41:35.412860+00:00",
+  "updated_at": "2027-01-02T05:24:54.713604+00:00",
   "animator_version": "v4_dynamic_cuts",
   "last_upload_result": {
     "uploaded": true,
-    "video_id": "RlWnqR53nqk",
-    "url": "https://www.youtube.com/watch?v=RlWnqR53nqk",
-    "title": "Kurseong Dow Hill: Raat 2 Baje Ka Aakhri Signal (Based on True Story)",
+    "video_id": "WAyWD8AKEoU",
+    "url": "https://www.youtube.com/watch?v=WAyWD8AKEoU",
+    "title": "Almora Ka Band TV Tower: Raat 1:30 Baje Ka Aakhri Signal | Hindi Horror Story",
     "privacy": "private"
   }
 }
